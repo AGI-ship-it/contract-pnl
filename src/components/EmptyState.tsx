@@ -14,40 +14,40 @@ import { HEADING_FONT } from '../design/type';
 export type EmptyTone = 'brand' | 'good' | 'ai';
 
 const useStyles = makeStyles({
-  root: { boxSizing: 'border-box', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', color: ds.inkMuted },
+  root: { boxSizing: 'border-box', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', color: tokens.colorNeutralForeground3 },
   lg: { padding: '56px 24px 60px', gap: '20px' },
   md: { padding: '32px 20px', gap: '16px' },
   sm: { flexDirection: 'row', alignItems: 'flex-start', textAlign: 'left', padding: '12px', gap: '12px' },
-  card: { backgroundColor: ds.white, border: `1px solid ${ds.neutral300}`, borderRadius: '14px' },
+  card: { backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: '14px' },
 
   // Picture: two cards behind, one in front
   art: { position: 'relative', flexShrink: 0, width: '132px', height: '84px' },
   artMd: { width: '112px', height: '70px' },
   back: {
     position: 'absolute', top: '14%', width: '44%', height: '76%', boxSizing: 'border-box', padding: '10px 8px', borderRadius: '10px',
-    display: 'flex', flexDirection: 'column', gap: '5px', backgroundColor: ds.purple50, border: `1px solid ${ds.purple150}`,
-    '& i': { display: 'block', height: '4px', borderRadius: '2px', backgroundColor: ds.purple150 },
+    display: 'flex', flexDirection: 'column', gap: '5px', backgroundColor: tokens.colorBrandBackground2, border: `1px solid ${tokens.colorBrandStroke2Contrast}`,
+    '& i': { display: 'block', height: '4px', borderRadius: '2px', backgroundColor: tokens.colorBrandStroke2Contrast },
     '& i:nth-child(1)': { width: '46%' },
     '& i:nth-child(2)': { width: '70%' },
   },
   left: { left: '4%', transform: 'rotate(-10deg)' },
   right: { right: '4%', transform: 'rotate(10deg)', alignItems: 'flex-end' },
   backGood: { backgroundColor: ds.green50, border: `1px solid ${ds.green200}`, '& i': { backgroundColor: ds.green200 } },
-  backAi: { backgroundColor: ds.magenta50, border: `1px solid ${ds.purple150}` },
+  backAi: { backgroundColor: ds.magenta50, border: `1px solid ${tokens.colorBrandStroke2Contrast}` },
   front: {
     position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', width: '68px', height: '80px', boxSizing: 'border-box', borderRadius: '14px',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: ds.white, border: `1px solid ${ds.neutral300}`,
-    boxShadow: '0 1px 2px rgba(0,0,0,0.05), 0 8px 20px rgba(48,0,79,0.10)', color: ds.purple800,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`,
+    boxShadow: '0 1px 2px rgba(0,0,0,0.05), 0 8px 20px rgba(48,0,79,0.10)', color: tokens.colorBrandForeground2,
   },
   frontMd: { width: '58px', height: '68px', borderRadius: '12px' },
   inkGood: { color: ds.green800 },
-  inkAi: { color: ds.purple600 },
+  inkAi: { color: tokens.colorBrandForeground1 },
   tile: {
     flexShrink: 0, width: '36px', height: '36px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: ds.purple50, color: ds.purple800,
+    backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground2,
   },
   tileGood: { backgroundColor: ds.green50, color: ds.green800 },
-  tileAi: { backgroundColor: ds.magenta50, color: ds.purple600 },
+  tileAi: { backgroundColor: ds.magenta50, color: tokens.colorBrandForeground1 },
 
   text: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
   title: { margin: 0, fontFamily: HEADING_FONT, fontWeight: 600, color: tokens.colorNeutralForeground1, textWrap: 'balance', overflowWrap: 'anywhere' },

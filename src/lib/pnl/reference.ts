@@ -1,5 +1,5 @@
 /** Fixed lists: cost lines, cost drivers, roles and services. */
-import type { CostLineKey, HodKey, RoleKey } from '../../types/pnl.ts';
+import type { BudgetSource, CostLineKey, HodKey, RoleKey } from '../../types/pnl.ts';
 
 export const COST_LINES: { key: CostLineKey; name: string; group?: 'Manpower'; type: 'Direct' | 'Shared' }[] = [
   { key: 'sal', name: 'Salaries', group: 'Manpower', type: 'Direct' },
@@ -46,3 +46,13 @@ export const SERVICES: { name: string; hod: HodKey }[] = [
 
 /** Share of the revenue budget Commercial can approve alone. Sample value until the DOA is confirmed. */
 export const COMMERCIAL_LIMIT = 0.03;
+
+/** Cost lines typed as amounts. Salaries come from the manpower plan instead. */
+export const OTHER_COST_LINES = COST_LINES.filter((l): l is typeof l & { key: Exclude<CostLineKey, 'sal'> } => l.key !== 'sal');
+
+export const SOURCE_NAMES: Record<BudgetSource, string> = {
+  'Won bid': 'Won bid in D365',
+  'Copy of contract': 'Copied from a previous contract',
+  'Excel upload': 'Uploaded costing sheet',
+  'By hand': 'Entered by hand',
+};

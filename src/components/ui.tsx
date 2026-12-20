@@ -10,7 +10,7 @@ const TONE: Record<Tone, { bg: string; fg: string }> = {
   good: { bg: tokens.colorStatusSuccessBackground1, fg: tokens.colorStatusSuccessForeground1 },
   warn: { bg: tokens.colorStatusWarningBackground1, fg: tokens.colorStatusWarningForeground1 },
   // Soft pink, a step stronger than the row tint so red chips stay visible on highlighted rows
-  bad: { bg: ds.dangerTint, fg: ds.danger },
+  bad: { bg: tokens.colorStatusDangerBackground1, fg: tokens.colorStatusDangerForeground1 },
   info: { bg: tokens.colorBrandBackground2, fg: tokens.colorBrandForeground2 },
   neutral: { bg: tokens.colorNeutralBackground3, fg: tokens.colorNeutralForeground2 },
   brand: { bg: tokens.colorPaletteLavenderBackground2, fg: tokens.colorPaletteLavenderForeground2 },
@@ -44,14 +44,14 @@ const useStyles = makeStyles({
   pills: { display: 'flex', gap: '8px', flexWrap: 'wrap' },
   pill: {
     flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: '6px', height: '34px', padding: '0 14px', borderRadius: '999px',
-    border: `1px solid ${ds.neutral300}`, backgroundColor: ds.white, color: ds.neutral800, fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+    border: `1px solid ${tokens.colorNeutralStroke2}`, backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground2, fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
     transitionProperty: 'background-color, color, border-color', transitionDuration: '120ms',
-    ':hover': { backgroundColor: ds.neutral200, color: ds.ink },
-    ':focus-visible': { outline: `2px solid ${ds.purple600}`, outlineOffset: '2px' },
+    ':hover': { backgroundColor: tokens.colorNeutralBackground3, color: tokens.colorNeutralForeground1 },
+    ':focus-visible': { outline: `2px solid ${tokens.colorBrandForeground1}`, outlineOffset: '2px' },
   },
-  pillActive: { color: ds.purple800, backgroundColor: ds.purple50, border: `1px solid ${ds.purple150}`, ':hover': { backgroundColor: ds.purple100, color: ds.purple800 } },
+  pillActive: { color: tokens.colorBrandForeground2, backgroundColor: tokens.colorBrandBackground2, border: `1px solid ${tokens.colorBrandStroke2Contrast}`, ':hover': { backgroundColor: tokens.colorBrandBackground2Hover, color: tokens.colorBrandForeground2 } },
   pillCount: { fontWeight: 500, color: 'inherit', opacity: 0.65 },
-  card: { backgroundColor: tokens.colorNeutralBackground1, borderRadius: tokens.borderRadiusLarge, border: `1px solid ${ds.neutral300}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04), 0 4px 14px rgba(0,0,0,0.04)' },
+  card: { backgroundColor: tokens.colorNeutralBackground1, borderRadius: tokens.borderRadiusLarge, border: `1px solid ${tokens.colorNeutralStroke2}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04), 0 4px 14px rgba(0,0,0,0.04)' },
   cardHead: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL} 0` },
   cardTitle: { fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold },
   cardBody: { padding: tokens.spacingHorizontalL },
@@ -173,7 +173,7 @@ export function KeyValue({ label, children }: { label: string; children: ReactNo
 
 /** Table look shared by list pages: uppercase headers, roomy rows, light red hover on breached rows. */
 /** Border colour for list tables: outline, row dividers and footer. */
-const LIST_BORDER = ds.neutral300;
+const LIST_BORDER = tokens.colorNeutralStroke2;
 
 export const useListTableStyles = makeStyles({
   wrap: {
@@ -189,6 +189,7 @@ export const useListTableStyles = makeStyles({
     letterSpacing: '0.06em',
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground3,
+    backgroundColor: tokens.colorNeutralBackground3,
     height: '44px',
   },
   row: { height: '60px', cursor: 'pointer', ':hover': { backgroundColor: tokens.colorSubtleBackgroundHover } },

@@ -1,3 +1,5 @@
+import type { Activity } from './activity.ts';
+
 /**
  * Shapes from docs/data-model.md, one interface per future Dataverse table.
  * Money is in AED thousand. A Month is the first day of the month, e.g. "2027-01-01".
@@ -29,6 +31,9 @@ export interface Contract {
   status: ContractStatus;
   monthsPosted: number;
   budgetSource?: BudgetSource;
+  invoicing: 'Monthly, equal' | 'Quarterly';
+  /** Logged by Commercial when a budget revision is not enough */
+  commercialOutcome?: string;
   owner: string;
 }
 
@@ -58,7 +63,18 @@ export interface BudgetVersion {
   version: number;
   status: 'Draft' | 'Waiting' | 'Approved' | 'Rejected';
   needsHeadOfFinance: boolean;
-  excelFile?: string;
+  /** The Head of Finance's answer, when one is needed */
+  financeApproval?: ApprovalStatus;
+  /** Where the budget came from, e.g. the costing sheet */
+  file?: string;
+  /** The whole contract, a month, before it is split into sub-jobs */
+  total?: BudgetTotal;
+}
+
+/** A monthly budget for a whole contract */
+export interface BudgetTotal {
+  roles: Omit<ManpowerRole, 'subJobId'>[];
+  costs: Record<Exclude<CostLineKey, 'sal'>, number>;
 }
 
 /** The same amount every month. Salaries have no row: they come from the manpower plan. */
@@ -111,6 +127,9 @@ interface Request {
   id: string;
   status: ApprovalStatus;
   steps: ApprovalStep[];
+  reason?: string;
+  /** Effect on margin, as shown when it was sent */
+  effect?: string;
 }
 
 export interface RevisionRequest extends Request {
@@ -118,13 +137,11 @@ export interface RevisionRequest extends Request {
   amount: number;
   /** Spread evenly from this month to the end */
   fromMonth: Month;
-  reason: string;
 }
 
 export interface WorkingCapitalRequest extends Request {
-  contractId: string;
+  subJobId: string;
   amount: number;
-  reason: string;
 }
 
 export interface StaffRequest extends Request {
@@ -134,6 +151,34 @@ export interface StaffRequest extends Request {
   costPerHead: number;
   fromMonth: Month;
 }
+
+/** How the HOD explains a month billed below the plan. Amounts cover the whole contract. */
+export interface RevenueGap {
+  contractId: string;
+  month: Month;
+  deductions: number;
+  creditNotes: number;
+  /** The HOD was asked to explain it */
+  asked: boolean;
+}
+
+/** One use of "Adjust forecast" */
+export interface ForecastChange {
+  id: string;
+  contractId: string;
+  at: string;
+  by: RoleKey;
+  text: string;
+  from: Month;
+  to: Month;
+  /** Change in forecast margin */
+  effect: number;
+  how?: string;
+  /** The forecast before the change. Kept only while nothing else has changed since. */
+  undo?: ForecastLine[];
+}
+
+export type AlertStatus = 'Open' | 'In progress' | 'Closed';
 
 /** A won opportunity in D365, with its signed costing sheet */
 export interface WonBid {
@@ -146,8 +191,8 @@ export interface WonBid {
   value: number;
   wonOn: string;
   file: string;
-  roles: Omit<ManpowerRole, 'subJobId'>[];
-  costs: Record<Exclude<CostLineKey, 'sal'>, number>;
+  roles: BudgetTotal['roles'];
+  costs: BudgetTotal['costs'];
 }
 
 /** Everything the prototype keeps: one array per table. */
@@ -164,4 +209,10 @@ export interface PnlData {
   workingCapital: WorkingCapitalRequest[];
   staff: StaffRequest[];
   wonBids: WonBid[];
+  gaps: RevenueGap[];
+  changes: ForecastChange[];
+  /** Status set by a user. No entry means Open. */
+  alertStatus: Record<string, AlertStatus>;
+  /** Newest first */
+  log: Activity[];
 }

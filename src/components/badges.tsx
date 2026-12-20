@@ -1,21 +1,26 @@
 import { Badge, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import {
-  PhoneCall,
-  MessagesSquare,
-  FileText,
-  Mail,
+  Ban,
+  CalendarCheck,
+  Check,
+  CirclePlus,
+  MessageCircleQuestionMark,
+  Play,
+  Send,
   StickyNote,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { ActivityType } from '../types/activity';
 import { ds } from '../design/colors';
 
-/** Brand-adjacent accent per M365 surface. */
 export const ACTIVITY_META: Record<ActivityType, { label: string; color: string; icon: ReactElement }> = {
-  'Outlook Email': { label: 'Outlook', color: ds.teal600, icon: <Mail /> },
-  'Teams Call': { label: 'Teams call', color: ds.purple600, icon: <PhoneCall /> },
-  'Teams Message': { label: 'Teams', color: ds.purple600, icon: <MessagesSquare /> },
-  'SharePoint Doc': { label: 'SharePoint', color: ds.teal800, icon: <FileText /> },
+  Created: { label: 'Created', color: ds.purple600, icon: <CirclePlus /> },
+  Stage: { label: 'Stage', color: ds.purple800, icon: <Play /> },
+  Sent: { label: 'Sent', color: ds.teal600, icon: <Send /> },
+  Approved: { label: 'Approved', color: ds.green600, icon: <Check /> },
+  Rejected: { label: 'Rejected', color: ds.danger, icon: <Ban /> },
+  Actuals: { label: 'Actuals', color: ds.teal800, icon: <CalendarCheck /> },
+  Request: { label: 'Request', color: ds.orange800, icon: <MessageCircleQuestionMark /> },
   Note: { label: 'Note', color: ds.inkMuted, icon: <StickyNote /> },
 };
 
@@ -46,7 +51,7 @@ export function ActivityIcon({ type, className }: { type: ActivityType; classNam
 export function ActivityTypeBadge({ type }: { type: ActivityType }) {
   const meta = ACTIVITY_META[type];
   return (
-    <Badge appearance="tint" size="small" shape="rounded" icon={meta.icon} style={{ color: meta.color }}>
+    <Badge appearance="tint" size="small" shape="rounded" color="informative" icon={meta.icon}>
       {meta.label}
     </Badge>
   );

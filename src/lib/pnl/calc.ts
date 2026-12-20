@@ -60,7 +60,7 @@ export function openBook(data: PnlData, contractId: string): Book {
     revisions: data.revisions.filter((r) => ids.has(r.subJobId) && r.status === 'Approved')
       .map((r) => ({ subJobId: r.subJobId, amount: r.amount, from: monthIndex(contract, r.fromMonth) })),
     approvedWorkingCapital: contract.approvedWorkingCapital
-      + sum(data.workingCapital.filter((r) => r.contractId === contractId && r.status === 'Approved').map((r) => r.amount)),
+      + sum(data.workingCapital.filter((r) => ids.has(r.subJobId) && r.status === 'Approved').map((r) => r.amount)),
   };
 }
 

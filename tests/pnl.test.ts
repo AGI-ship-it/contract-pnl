@@ -8,6 +8,9 @@ import { monthAt, monthIndex, monthShort, round1 } from '../src/lib/pnl/format.t
 import type { CostLineKey, PnlData } from '../src/types/pnl.ts';
 import { loadReference, type Reference } from './reference.ts';
 
+/** The app writes the dirham sign before amounts. The prototype does not. */
+const SIGN = '\u20C3\u202F';
+
 const IDS = ['TFM-27-0012', 'SS-27-0031', 'TFM-27-0015', 'TFM-27-0016'];
 const HARBOUR = IDS[0];
 
@@ -48,7 +51,7 @@ function matches(data: PnlData, ref: Reference, when: string) {
       const alerts = computeAlerts(b, p);
       const refAlerts = ref.run(c, `twoAlerts(sheetCalc(${rv}))`);
       rows.push(['alert count', alerts.length, refAlerts.length]);
-      alerts.forEach((a, i) => rows.push(['alert title', a.title, refAlerts[i].title], ['alert text', a.text, refAlerts[i].text], ['alert amount', a.amount, refAlerts[i].amt]));
+      alerts.forEach((a, i) => rows.push(['alert title', a.title, refAlerts[i].title], ['alert text', a.text.replaceAll(SIGN, ''), refAlerts[i].text], ['alert amount', a.amount, refAlerts[i].amt]));
       const route = revisionRoute(p);
       rows.push(['revision over', route.over, ref.run(c, `r1(pl(${rv}).C - pl(${rv}).CB)`)], ['revision limit', route.limit, ref.run(c, `pl(${rv}).RB * LIMIT`)]);
       for (const [label, a, e] of rows) close(a, e, `${at} · ${label}`);
@@ -105,7 +108,7 @@ test('approved requests, then every remaining month posted', () => {
   d = {
     ...d,
     staff: [{ ...ok, id: 'S1', subJobId: 'TFM-27-0012-02', role: 'Technicians', headcount: 5, costPerHead: 3.5, fromMonth: '2027-05-01' }, { ...ok, id: 'S2', subJobId: 'TFM-27-0012-01', role: 'Painter', headcount: 2, costPerHead: 2.5, fromMonth: '2027-03-01' }],
-    workingCapital: [{ ...ok, id: 'W1', contractId: HARBOUR, amount: 150, reason: '' }],
+    workingCapital: [{ ...ok, id: 'W1', subJobId: 'TFM-27-0012-01', amount: 150 }],
     revisions: d.revisions.map((r) => ({ ...r, status: 'Approved' as const })),
   };
   ref.run(0, "C.staff.push({job:1,role:'Technicians',n:5,ctc:3.5,from:4,st:'Approved'},{job:0,role:'Painter',n:2,ctc:2.5,from:2,st:'Approved'}); C.wcr.push({amt:150,st:'Approved'}); C.rev[0].st = 'Approved';");

@@ -13,8 +13,8 @@ svg.lucide { width: 1em; height: 1em; stroke-width: 1.75; flex-shrink: 0; }
 
 /* Form pattern (all fields): medium-weight grey label, tight red asterisk,
    40px filled light-grey box with a grey bottom line, grey hint below. */
-.fui-FluentProvider .fui-Field__label { font-size: 13px; font-weight: 600; color: #3F3F46; padding-bottom: 6px; }
-.fui-FluentProvider .fui-Field__label .fui-Label__required { color: #D63330; padding-left: 6px; }
+.fui-FluentProvider .fui-Field__label { font-size: 13px; font-weight: 600; color: var(--colorNeutralForeground2); padding-bottom: 6px; }
+.fui-FluentProvider .fui-Field__label .fui-Label__required { color: var(--colorStatusDangerForeground1); padding-left: 6px; }
 .fui-FluentProvider .fui-Field__hint { color: var(--colorNeutralForeground3); font-size: 13px; padding-top: 6px; }
 
 .fui-FluentProvider .fui-Input,
@@ -22,7 +22,7 @@ svg.lucide { width: 1em; height: 1em; stroke-width: 1.75; flex-shrink: 0; }
 .fui-FluentProvider .fui-Combobox,
 .fui-FluentProvider .fui-Textarea,
 .fui-FluentProvider .fui-Select__select {
-  background-color: #F4F4F5;
+  background-color: var(--colorNeutralBackground3);
   border-radius: 10px;
   border-color: transparent;
   border-bottom-color: #71717A;
@@ -40,9 +40,9 @@ svg.lucide { width: 1em; height: 1em; stroke-width: 1.75; flex-shrink: 0; }
 .fui-FluentProvider .fui-Field .fui-Input__input,
 .fui-FluentProvider .fui-Field .fui-Dropdown__button,
 .fui-FluentProvider .fui-Field .fui-Select__select,
-.fui-FluentProvider .fui-Field .fui-Textarea__textarea { font-size: 13px; color: #2A2320; }
+.fui-FluentProvider .fui-Field .fui-Textarea__textarea { font-size: 13px; color: var(--colorNeutralForeground1); }
 .fui-FluentProvider .fui-Field .fui-Input__input::placeholder,
-.fui-FluentProvider .fui-Field .fui-Textarea__textarea::placeholder { color: #66574F; }
+.fui-FluentProvider .fui-Field .fui-Textarea__textarea::placeholder { color: var(--colorNeutralForeground3); }
 .fui-FluentProvider .fui-Field .fui-Dropdown__button { padding-left: 12px; }
 .fui-FluentProvider .fui-Field .fui-Input__input { padding-left: 12px; }
 

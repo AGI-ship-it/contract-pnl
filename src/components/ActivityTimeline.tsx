@@ -1,5 +1,5 @@
 import { Caption1, Link, Text, makeStyles, tokens } from '@fluentui/react-components';
-import { formatDateTime, formatRelative } from '../lib/format';
+import { formatDate, formatDateTime } from '../lib/format';
 import type { Activity } from '../types/activity';
 import { ActivityIcon, ActivityTypeBadge } from './badges';
 import { History } from 'lucide-react';
@@ -40,7 +40,7 @@ interface Props {
 export function ActivityTimeline({ activities, recordLabel, onOpenRecord }: Props) {
   const s = useStyles();
   if (activities.length === 0) {
-    return <EmptyState icon={History} title="No activity yet">Notes, calls, emails and step changes are listed here, newest first.</EmptyState>;
+    return <EmptyState icon={History} title="No activity yet">Notes, requests and stage changes are listed here, newest first.</EmptyState>;
   }
   return (
     <ol className={s.list}>
@@ -53,7 +53,7 @@ export function ActivityTimeline({ activities, recordLabel, onOpenRecord }: Prop
               <div className={s.meta}>
                 <ActivityTypeBadge type={a.type} />
                 <Caption1 className={s.sub} title={formatDateTime(a.timestamp)}>
-                  {a.actor} · {formatRelative(a.timestamp)}
+                  {a.actor} · {a.timestamp.length === 10 ? formatDate(a.timestamp) : formatDateTime(a.timestamp)}
                 </Caption1>
               </div>
               <Text className={s.summary}>{a.summary}</Text>

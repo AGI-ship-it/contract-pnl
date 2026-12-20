@@ -20,6 +20,8 @@ export interface NavLink {
   key: string;
   label: string;
   sub?: string;
+  /** A second line under the name, such as the stage */
+  note?: string;
   /** For a contract: its client, so the badge matches the client avatar elsewhere */
   client?: string;
 }
@@ -62,8 +64,8 @@ const useStyles = makeStyles({
     display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: tokens.fontWeightSemibold, fontSize: '13px',
   },
   brandText: { display: 'flex', flexDirection: 'column', minWidth: 0, gap: '1px' },
-  brandName: { fontWeight: tokens.fontWeightSemibold, fontSize: '14px', lineHeight: '18px', color: ds.ink },
-  brandSub: { fontSize: '11px', lineHeight: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: ds.inkMuted },
+  brandName: { fontWeight: tokens.fontWeightSemibold, fontSize: '14px', lineHeight: '18px', color: tokens.colorNeutralForeground1 },
+  brandSub: { fontSize: '11px', lineHeight: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: tokens.colorNeutralForeground3 },
   // Collapse control sits on the sidebar's right edge, level with the brand
   toggle: {
     position: 'absolute', top: '16px', right: '-13px', zIndex: 2,
@@ -73,7 +75,7 @@ const useStyles = makeStyles({
   scroll: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '10px 10px 16px' },
   section: {
     textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '11px', fontWeight: tokens.fontWeightSemibold,
-    color: ds.inkMuted, padding: '14px 10px 4px',
+    color: tokens.colorNeutralForeground3, padding: '14px 10px 4px',
   },
   sectionRule: { height: '1px', backgroundColor: tokens.colorNeutralStroke2, margin: '8px 6px' },
   item: {
@@ -87,39 +89,41 @@ const useStyles = makeStyles({
     border: 'none',
     borderRadius: '6px',
     background: 'none',
-    color: ds.ink,
+    color: tokens.colorNeutralForeground1,
     font: 'inherit',
     fontSize: '13px',
     textAlign: 'left',
     cursor: 'pointer',
-    ':hover': { backgroundColor: ds.neutral200 },
+    ':hover': { backgroundColor: tokens.colorNeutralBackground3 },
   },
   itemClosed: { justifyContent: 'center', padding: 0 },
   itemActive: {
-    backgroundColor: ds.neutral300,
-    color: ds.ink,
+    backgroundColor: tokens.colorNeutralStroke2,
+    color: tokens.colorNeutralForeground1,
     fontWeight: tokens.fontWeightSemibold,
-    ':hover': { backgroundColor: ds.neutral300 },
+    ':hover': { backgroundColor: tokens.colorNeutralStroke2 },
     '::before': { content: '""', position: 'absolute', left: '0', top: '0', bottom: '0', width: '3px', borderRadius: '6px 0 0 6px', backgroundColor: NAVY },
   },
   // Recent and Pinned read as quieter group headers
-  groupItem: { color: ds.inkMuted, fontWeight: tokens.fontWeightSemibold, ':hover': { color: ds.inkMuted } },
+  groupItem: { color: tokens.colorNeutralForeground3, fontWeight: tokens.fontWeightSemibold, ':hover': { color: tokens.colorNeutralForeground3 } },
   icon: { display: 'inline-flex', flexShrink: 0, '& svg': { width: '16px', height: '16px' } },
   label: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   subItem: { height: '30px', paddingLeft: '10px', fontSize: '12px' },
+  twoLines: { height: '42px', lineHeight: '16px' },
+  linkNote: { display: 'block', fontSize: '11px', lineHeight: '14px', color: tokens.colorNeutralForeground3 },
   pinDot: {
-    width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, backgroundColor: ds.neutral200, color: ds.neutral800,
+    width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, backgroundColor: tokens.colorNeutralBackground3, color: tokens.colorNeutralForeground2,
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: tokens.fontWeightSemibold,
   },
   subRow: { position: 'relative', display: 'flex', alignItems: 'center', '& > button:first-child': { flex: 1, minWidth: 0, paddingRight: '30px' } },
   unpin: {
     position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '6px',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', color: ds.purple600, cursor: 'pointer',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', color: tokens.colorBrandForeground1, cursor: 'pointer',
     '& svg': { width: '13px', height: '13px' }, '& .vwo-pinoff': { display: 'none' },
-    ':hover': { backgroundColor: ds.neutral300, color: ds.ink }, ':hover .vwo-pin': { display: 'none' }, ':hover .vwo-pinoff': { display: 'inline' },
-    ':focus-visible': { outline: `2px solid ${ds.purple600}` },
+    ':hover': { backgroundColor: tokens.colorNeutralStroke2, color: tokens.colorNeutralForeground1 }, ':hover .vwo-pin': { display: 'none' }, ':hover .vwo-pinoff': { display: 'inline' },
+    ':focus-visible': { outline: `2px solid ${tokens.colorBrandForeground1}` },
   },
-  chev: { color: ds.inkMuted, width: '14px', height: '14px' },
+  chev: { color: tokens.colorNeutralForeground3, width: '14px', height: '14px' },
   muted: { color: tokens.colorNeutralForeground3 },
 });
 
@@ -174,9 +178,9 @@ export function Sidebar({ open, onToggle, sections, active, onSelect, recent, pi
           ? <Caption1 className={s.muted} style={{ display: 'block', padding: '2px 0 6px 36px', fontSize: '12px' }}>{empty}</Caption1>
           : links.map((l) => (
             <div key={l.key} className={s.subRow}>
-              <button className={mergeClasses(s.item, s.subItem)} onClick={() => onOpenLink(l.key)} title={l.sub ?? l.label}>
+              <button className={mergeClasses(s.item, s.subItem, !!l.note && s.twoLines)} onClick={() => onOpenLink(l.key)} title={l.sub ?? l.label}>
                 <span className={s.pinDot} style={l.client ? avatarTone(l.client) : undefined} aria-hidden>{clientInitials(l.client ?? l.sub ?? l.label)}</span>
-                <span className={s.label}>{l.label}</span>
+                <span className={s.label}>{l.label}{l.note && <span className={s.linkNote}>{l.note}</span>}</span>
               </button>
               {/* Pinned: the pin is the unpin button (shows a crossed pin on hover) */}
               {label === 'Pinned' && onUnpin && (

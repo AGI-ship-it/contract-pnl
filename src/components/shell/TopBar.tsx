@@ -134,9 +134,11 @@ interface Props {
   onHome: () => void;
   /** Who is signed in */
   user: { name: string; title: string };
+  /** Shown before the bell, e.g. the role switcher */
+  tools?: ReactElement;
 }
 
-export function TopBar({ isNarrow, isDark, onToggleTheme, onOpenNav, onReset, search, notifications, onOpenRecord, onHome, user }: Props) {
+export function TopBar({ isNarrow, isDark, onToggleTheme, onOpenNav, onReset, search, notifications, onOpenRecord, onHome, user, tools }: Props) {
   const s = useStyles();
   const notify = useNotify();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -253,6 +255,7 @@ export function TopBar({ isNarrow, isDark, onToggleTheme, onOpenNav, onReset, se
       </div>
 
       <div className={s.right}>
+        {tools}
         <Popover positioning="below-end">
           <PopoverTrigger disableButtonEnhancement>
             <span className={s.bellWrap}>

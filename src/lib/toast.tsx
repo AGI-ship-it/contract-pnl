@@ -12,7 +12,7 @@ export function useNotify() {
           <ToastTitle media={opts.media}>{title}</ToastTitle>
           {body && <ToastBody>{body}</ToastBody>}
         </Toast>,
-        { intent: opts.intent ?? 'success', timeout: 4000, position: 'bottom-end' },
+        { intent: opts.intent ?? 'success', timeout: 4000, position: 'bottom' },
       );
     },
     [dispatchToast],

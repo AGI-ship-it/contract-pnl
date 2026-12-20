@@ -36,6 +36,8 @@ export const lightTheme: Theme = {
   colorCompoundBrandBackgroundHover: ds.purple1000,
   colorCompoundBrandBackgroundPressed: ds.purple1000,
   colorBrandBackground2: ds.purple50,
+  colorBrandBackground2Hover: ds.purple100,
+  colorBrandStroke2Contrast: ds.purple150,
   // Text, error and radius follow Orbit, shared with the Tenders prototype
   colorNeutralForeground1: ds.ink,
   colorNeutralForeground1Hover: ds.ink,

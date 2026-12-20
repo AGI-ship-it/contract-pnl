@@ -23,6 +23,12 @@ export function loadReference(): Reference {
     from('const LIMIT = ', 'const revBox = '),
     from('const DRV = ', 'const sheet = '),
     from('const adjLines = ', 'const adjPreview = '),
+    from('const link = ', 'const canStep = '),
+    from('const CMP = ', '// ---------- adjust forecast'),
+    from('const SHR = ', 'const budgetFromD365'),
+    from('const budgetOfContract = ', 'const bidPick = '),
+    from('const applyBudget = ', 'const step2Simple = '),
+    from('const BIDS = ', 'const bidCost = '),
     'EXPOSE((i, code) => { C = S.list[i]; return eval(code); }, S.list);',
   ].join('\n');
   let out: Reference | undefined;

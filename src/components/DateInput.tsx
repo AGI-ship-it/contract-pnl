@@ -9,26 +9,26 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 const useStyles = makeStyles({
   input: { cursor: 'pointer', '& input': { cursor: 'pointer' } },
-  icon: { color: ds.inkMuted, display: 'inline-flex' },
+  icon: { color: tokens.colorNeutralForeground3, display: 'inline-flex' },
   surface: { padding: '14px', borderRadius: '12px', width: '272px', boxSizing: 'border-box' },
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' },
-  month: { fontSize: '14px', fontWeight: 600, color: ds.ink },
+  month: { fontSize: '14px', fontWeight: 600, color: tokens.colorNeutralForeground1 },
   nav: {
-    width: '28px', height: '28px', borderRadius: '8px', border: 'none', background: 'none', cursor: 'pointer', color: ds.neutral800,
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ':hover': { backgroundColor: ds.magenta50, color: ds.ink },
+    width: '28px', height: '28px', borderRadius: '8px', border: 'none', background: 'none', cursor: 'pointer', color: tokens.colorNeutralForeground2,
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ':hover': { backgroundColor: ds.magenta50, color: tokens.colorNeutralForeground1 },
   },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center' },
-  dow: { fontSize: '11px', fontWeight: 600, color: ds.inkMuted, padding: '4px 0' },
+  dow: { fontSize: '11px', fontWeight: 600, color: tokens.colorNeutralForeground3, padding: '4px 0' },
   day: {
-    height: '32px', borderRadius: '8px', border: '1px solid transparent', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: '13px', color: ds.ink,
+    height: '32px', borderRadius: '8px', border: '1px solid transparent', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: '13px', color: tokens.colorNeutralForeground1,
     ':hover': { backgroundColor: ds.magenta50 },
     ':focus-visible': { outline: `2px solid ${NAVY}`, outlineOffset: '1px' },
   },
-  out: { color: ds.inkMuted },
+  out: { color: tokens.colorNeutralForeground3 },
   today: { border: `1px solid ${NAVY}`, fontWeight: 600 },
-  selected: { backgroundColor: ds.purple800, color: ds.white, fontWeight: 600, ':hover': { backgroundColor: ds.purple1000 } },
+  selected: { backgroundColor: tokens.colorBrandForeground2, color: tokens.colorNeutralBackground1, fontWeight: 600, ':hover': { backgroundColor: ds.purple1000 } },
   foot: { display: 'flex', justifyContent: 'space-between', marginTop: '10px', paddingTop: '10px', borderTop: `1px solid ${tokens.colorNeutralStroke3}` },
-  link: { border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, color: ds.ink, padding: '2px 4px', borderRadius: '4px', ':hover': { textDecoration: 'underline' } },
+  link: { border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, color: tokens.colorNeutralForeground1, padding: '2px 4px', borderRadius: '4px', ':hover': { textDecoration: 'underline' } },
 });
 
 const pad = (n: number) => String(n).padStart(2, '0');

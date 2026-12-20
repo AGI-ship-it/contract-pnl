@@ -60,7 +60,7 @@ export function CommandBar({ onBack, children, shareLabel }: Props) {
       navigator.clipboard?.writeText(window.location.href).catch(() => {});
       notify('Link copied', `${shareLabel} link copied to clipboard.`, { intent: 'info' });
     } else if (how === 'teams') {
-      notify(`Shared to ${TEAMS_CHANNEL} in Microsoft Teams`, shareLabel, { media: <MessagesSquare style={{ color: ds.purple600 }} /> });
+      notify(`Shared to ${TEAMS_CHANNEL} in Microsoft Teams`, shareLabel, { media: <MessagesSquare style={{ color: tokens.colorBrandForeground1 }} /> });
     } else {
       notify('Outlook draft created', `A link to ${shareLabel} was added to a new email.`, { media: <Mail style={{ color: ds.teal600 }} /> });
     }
