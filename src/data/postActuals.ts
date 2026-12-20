@@ -1,0 +1,55 @@
+/** Sample actuals, as D365, WMS and HCM would send them. Made up for the prototype: the real tool reads them. */
+import { openBook } from '../lib/pnl/calc.ts';
+import { monthAt, monthIndex, round1, sum } from '../lib/pnl/format.ts';
+import { COST_KEYS } from '../lib/pnl/reference.ts';
+import type { CostLineKey, DeployedHeadcount, MonthlyActual, PnlData } from '../types/pnl.ts';
+
+/** How cost and revenue run against budget, by position of the sub-job */
+const COST_RUN: Partial<Record<CostLineKey, number>>[] = [{ ot: 1.4, mat: 1.02 }, { mat: 1.15, sub: 1.05, ot: 1.1 }, { trn: 0.95 }];
+const REVENUE_RUN = [0.97, 1, 1];
+/** Heads added (or lost) each month against the plan */
+const HEAD_DRIFT: Record<string, number> = {
+  'TFM-27-0012-01|Cleaners': 2,
+  'TFM-27-0012-02|Technicians': 0.5,
+  'TFM-27-0012-03|HVAC technicians': -0.4,
+  'SS-27-0031-01|Cleaners': 1,
+};
+/** Actual cost per head against plan */
+const PAY_RUN = 1.01;
+
+/** Post the next month of a contract. Forecast values typed for that month are dropped. */
+export function postNextMonth(data: PnlData, contractId: string): PnlData {
+  const b = openBook(data, contractId);
+  const m = b.posted;
+  if (m >= b.n) return data;
+  const month = monthAt(b.contract, m);
+  const actuals: MonthlyActual[] = [];
+  const headcounts: DeployedHeadcount[] = [];
+
+  b.subJobs.forEach((job, j) => {
+    const subJobId = job.id;
+    const roles = data.manpower.filter((r) => r.subJobId === subJobId);
+    const extra = data.staff.filter((r) => r.subJobId === subJobId && r.status === 'Approved' && m >= monthIndex(b.contract, r.fromMonth));
+    const deployed = roles.map((r) => Math.round(r.headcount + (HEAD_DRIFT[`${subJobId}|${r.role}`] ?? 0) * (m + 1) + sum(extra.filter((x) => x.role === r.role).map((x) => x.headcount))));
+    roles.forEach((r, k) => headcounts.push({ subJobId, month, role: r.role, headcount: deployed[k] }));
+
+    COST_KEYS.forEach((line, i) => {
+      const wiggle = 1 + (((m * 7 + i * 3 + j * 5) % 5) - 2) * 0.012;
+      const amount = line === 'sal'
+        ? sum(roles.map((r, k) => deployed[k] * r.costPerHead * PAY_RUN))
+          + sum(extra.filter((x) => !roles.some((r) => r.role === x.role)).map((x) => x.headcount * x.costPerHead))
+        : b.budget(subJobId, line) * (COST_RUN[j % 3][line] ?? 1) * wiggle;
+      actuals.push({ subJobId, month, line, amount: round1(amount), source: line === 'sal' ? 'HCM' : 'D365' });
+    });
+    actuals.push({ subJobId, month, line: 'rev', amount: round1(b.budget(subJobId, 'rev') * REVENUE_RUN[j % 3]), source: 'D365' });
+  });
+
+  const ids = new Set(b.subJobs.map((j) => j.id));
+  return {
+    ...data,
+    contracts: data.contracts.map((c) => (c.id === contractId ? { ...c, monthsPosted: m + 1 } : c)),
+    actuals: [...data.actuals, ...actuals],
+    headcounts: [...data.headcounts, ...headcounts],
+    forecast: data.forecast.filter((f) => !(ids.has(f.subJobId) && f.month === month)),
+  };
+}

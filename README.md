@@ -10,6 +10,7 @@ Clickable prototype of the Al Ghurair FM contract P&L controlling tool. Sample d
 npm install
 npm run dev
 npm run build
+npm test        # checks every calculation against the reference prototype
 ```
 
 The shell, components and theme are a copy of the ones in the Variable-WO prototype. Changes there do not carry over.

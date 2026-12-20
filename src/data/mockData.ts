@@ -1,0 +1,73 @@
+/** The four sample contracts of the prototype. Invented figures, in AED thousand. */
+import type { BudgetLine, Contract, HodKey, ManpowerRole, PnlData, SubJob, WonBid } from '../types/pnl.ts';
+import { postNextMonth } from './postActuals.ts';
+
+type Costs = WonBid['costs'];
+type Roles = [role: string, headcount: number, costPerHead: number][];
+interface SeedJob { code: string; service: string; hod: HodKey; share: number; approval: SubJob['approval']; costs?: Costs; roles?: Roles }
+interface Seed { contract: Contract; posted: number; jobs: SeedJob[] }
+
+const DEFAULTS = { startMonth: '2027-01-01', months: 12, daysToInvoice: 10, daysToCollect: 60, approvedWorkingCapital: 1000, monthsPosted: 0, owner: 'Commercial team' };
+const rolesOf = (roles: Roles) => roles.map(([role, headcount, costPerHead]) => ({ role, headcount, costPerHead }));
+
+const SEEDS: Seed[] = [
+  {
+    contract: { ...DEFAULTS, id: 'TFM-27-0012', name: 'Harbour Tower total FM', client: 'Harbour Estates', type: 'Total FM', value: 14400, approvedWorkingCapital: 800, daysToInvoice: 12, daysToCollect: 95, status: 'Active' },
+    posted: 2,
+    jobs: [
+      { code: '01', service: 'Soft services', hod: 'hodSoft', share: 34, approval: 'Approved', costs: { ot: 20, med: 15, visa: 15, mat: 25, sub: 30, camp: 25, trn: 20, oth: 10, dep: 6 }, roles: [['Cleaners', 100, 1.6], ['Supervisors', 6, 4]] },
+      { code: '02', service: 'MEP maintenance', hod: 'hodMep', share: 38, approval: 'Approved', costs: { ot: 20, med: 15, visa: 15, mat: 50, sub: 60, camp: 20, trn: 18, oth: 12, dep: 7 }, roles: [['Technicians', 40, 3.5], ['Helpers', 25, 1.6]] },
+      { code: '03', service: 'HVAC maintenance', hod: 'hodHvac', share: 28, approval: 'Approved', costs: { ot: 10, med: 8, visa: 8, mat: 20, sub: 30, camp: 12, trn: 10, oth: 8, dep: 5 }, roles: [['HVAC technicians', 30, 4.4]] },
+    ],
+  },
+  {
+    contract: { ...DEFAULTS, id: 'SS-27-0031', name: 'Northgate schools cleaning', client: 'Northgate Education', type: 'Single service', value: 3600, approvedWorkingCapital: 300, status: 'Active' },
+    posted: 3,
+    jobs: [
+      { code: '01', service: 'Cleaning', hod: 'hodSoft', share: 100, approval: 'Approved', costs: { ot: 10, med: 6, visa: 6, mat: 15, sub: 0, camp: 15, trn: 12, oth: 5, dep: 3 }, roles: [['Cleaners', 90, 1.6], ['Supervisors', 4, 4]] },
+    ],
+  },
+  {
+    contract: { ...DEFAULTS, id: 'TFM-27-0015', name: 'Marina Mall facilities', client: 'Marina Retail Group', type: 'Total FM', value: 9600, months: 24, status: 'Waiting' },
+    posted: 0,
+    jobs: [
+      { code: '01', service: 'Soft services', hod: 'hodSoft', share: 60, approval: 'Waiting', costs: { ot: 8, med: 6, visa: 6, mat: 20, sub: 15, camp: 12, trn: 10, oth: 5, dep: 3 }, roles: [['Cleaners', 60, 1.6]] },
+      { code: '02', service: 'MEP maintenance', hod: 'hodMep', share: 40, approval: 'Approved', costs: { ot: 6, med: 5, visa: 5, mat: 30, sub: 25, camp: 8, trn: 6, oth: 4, dep: 2 }, roles: [['Technicians', 25, 3.5]] },
+    ],
+  },
+  {
+    // New: its budget is connected from the won bid in the next stage
+    contract: { ...DEFAULTS, id: 'TFM-27-0016', name: 'City Hospital MEP', client: 'City Health Care', type: 'Single service', value: 4800, wonBid: 'OPP-26-0412', status: 'New' },
+    posted: 0,
+    jobs: [{ code: '01', service: 'MEP maintenance', hod: 'hodMep', share: 100, approval: 'Draft' }],
+  },
+];
+
+const WON_BIDS: WonBid[] = [
+  { id: 'OPP-26-0412', name: 'City Hospital MEP', client: 'City Health Care', type: 'Single service', startMonth: '2027-01-01', months: 12, value: 4800, wonOn: '2026-12-02', file: 'TFM-27-0016 costing sheet v3 (signed).xlsx', roles: rolesOf([['MEP technician', 55, 3.2], ['Supervisor', 4, 6], ['Engineer', 1, 9]]), costs: { ot: 12, med: 9, visa: 8, mat: 40, sub: 35, oth: 8, camp: 12, trn: 8, dep: 3 } },
+  { id: 'OPP-26-0437', name: 'Al Barsha Office Park', client: 'Barsha Properties', type: 'Total FM', startMonth: '2027-01-01', months: 24, value: 13200, wonOn: '2026-12-09', file: 'OPP-26-0437 costing sheet v2 (signed).xlsx', roles: rolesOf([['Cleaner', 70, 2.1], ['MEP technician', 30, 3.4], ['Supervisor', 6, 6]]), costs: { ot: 18, med: 12, visa: 10, mat: 38, sub: 52, oth: 9, camp: 22, trn: 15, dep: 5 } },
+  { id: 'OPP-26-0451', name: 'Creek Harbour Residences', client: 'Creek Living', type: 'Single service', startMonth: '2027-01-01', months: 12, value: 3000, wonOn: '2026-12-14', file: 'OPP-26-0451 costing sheet v1 (signed).xlsx', roles: rolesOf([['Cleaner', 75, 2.1], ['Supervisor', 3, 5.5]]), costs: { ot: 6, med: 4, visa: 4, mat: 14, sub: 0, oth: 3, camp: 10, trn: 7, dep: 2 } },
+];
+
+/** A fresh copy of the sample data, with the first months posted. */
+export function createMockData(): PnlData {
+  const jobId = (s: Seed, j: SeedJob) => `${s.contract.id}-${j.code}`;
+  const versionId = (s: Seed) => `${s.contract.id}-v1`;
+  const withBudget = SEEDS.filter((s) => s.jobs.some((j) => j.costs));
+  let data: PnlData = {
+    contracts: SEEDS.map((s) => ({ ...s.contract })),
+    subJobs: SEEDS.flatMap((s) => s.jobs.map((j): SubJob => ({ id: jobId(s, j), contractId: s.contract.id, code: j.code, service: j.service, hod: j.hod, revenueShare: j.share, approval: j.approval }))),
+    budgetVersions: withBudget.map((s) => ({ id: versionId(s), contractId: s.contract.id, version: 1, status: s.contract.status === 'Active' ? 'Approved' : 'Waiting', needsHeadOfFinance: false })),
+    budgetLines: SEEDS.flatMap((s) => s.jobs.flatMap((j) => Object.entries(j.costs ?? {}).map(([costLine, monthlyAmount]) => ({ subJobId: jobId(s, j), costLine: costLine as BudgetLine['costLine'], monthlyAmount, budgetVersionId: versionId(s) })))),
+    manpower: SEEDS.flatMap((s) => s.jobs.flatMap((j) => rolesOf(j.roles ?? []).map((r): ManpowerRole => ({ subJobId: jobId(s, j), ...r })))),
+    actuals: [], headcounts: [], forecast: [],
+    revisions: [{
+      id: 'REV-0001', subJobId: 'TFM-27-0012-02', amount: 520, fromMonth: '2027-03-01', reason: 'Chiller parts above budget', status: 'Pending',
+      steps: [{ role: 'commercial', status: 'Approved' }, { role: 'headFinance', status: 'Pending' }],
+    }],
+    workingCapital: [], staff: [],
+    wonBids: structuredClone(WON_BIDS),
+  };
+  for (const s of SEEDS) for (let i = 0; i < s.posted; i++) data = postNextMonth(data, s.contract.id);
+  return data;
+}
