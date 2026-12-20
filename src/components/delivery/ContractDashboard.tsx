@@ -6,6 +6,7 @@ import { usePnl } from '../../state/pnlStore';
 import { Overview } from '../dashboard/Overview';
 import { LineChart } from '../pnl/charts';
 import { Pick, cx, signedK, useParts } from '../pnl/parts';
+import { ViewToggle } from '../pnl/ViewToggle';
 import type { TabProps } from './Delivery';
 
 export function ContractDashboard({ contract: c, view, picker }: TabProps) {
@@ -18,9 +19,9 @@ export function ContractDashboard({ contract: c, view, picker }: TabProps) {
   const toDate = (v: number[]) => sum(v.slice(0, p.posted));
   return (
     <div className={s.stack}>
-      <Overview contractId={c.id} asTable={asTable} onAsTable={setAsTable} />
+      <Overview contractId={c.id} />
       <section className={s.box} aria-label="Trend">
-        <div className={s.between}><h3 className={s.title}>Trend</h3><span className={s.row}>{picker}<Pick label="Metric" width={230} value={metric} options={METRICS.map((m) => ({ key: m.key, label: m.label }))} onChange={setMetric} /></span></div>
+        <div className={s.between}><h3 className={s.title}>Trend</h3><span className={s.row}>{picker}<Pick label="Metric" width={230} value={metric} options={METRICS.map((m) => ({ key: m.key, label: m.label }))} onChange={setMetric} /><ViewToggle chart="Trend" asTable={asTable} onChange={setAsTable} /></span></div>
         <LineChart label={METRICS.find((m) => m.key === metric)!.label} months={line.months.map(monthShort)} posted={line.posted} values={line.values} budget={line.budget} unit={line.unit} asTable={asTable} />
       </section>
       <section className={s.box} aria-label="Cost drivers against budget, to date">

@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { isHod } from '../../lib/pnl/access';
 import { askGap, explainGap, gapOf, updateContract } from '../../lib/pnl/actions';
 import { computeBilling, computePnl, openBook } from '../../lib/pnl/calc';
-import { formatK, formatNumber, monthAt, monthLong, monthShort, sum, THOUSAND } from '../../lib/pnl/format';
+import { formatK, formatNumber, formatWholeK, monthAt, monthLong, monthShort, sum, THOUSAND } from '../../lib/pnl/format';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import { RequestTable } from '../pnl/RequestTable';
-import { Notice, Tiles, cx, useParts } from '../pnl/parts';
+import { Notice, Strip, cx, useParts } from '../pnl/parts';
 import { Chip, type Tone } from '../ui';
 import { CashChart } from './CashChart';
 import type { TabProps } from './Delivery';
@@ -58,13 +58,13 @@ export function BillingTab({ contract: c, view, picker }: TabProps) {
   return (
     <div className={s.stack}>
       <div className={s.row}>{picker}<span className={s.muted}>{posted ? `${monthShort(at(0))} to ${monthShort(at(posted - 1))} posted` : 'No actuals posted yet'} · {THOUSAND}</span></div>
-      <Tiles items={[
-        { label: 'Invoiced value', value: formatK(bill.invoicedToDate), sub: 'To date' },
-        { label: 'Collected', value: formatK(bill.collectedToDate), sub: 'To date' },
-        { label: 'Collection expected', value: formatK(bill.receivables), sub: `Receivables, within ${c.daysToCollect} days` },
-        { label: 'Work in progress', value: formatK(bill.wip), sub: 'Earned but not invoiced' },
-        { label: 'Working capital required', value: formatK(bill.workingCapitalRequired), sub: `WIP + receivables − payables ${formatK(bill.payables)}`, tone: bill.workingCapitalRequired > cap ? 'bad' : undefined },
-        { label: 'Peak cash need', value: formatK(bill.peakCashNeed), sub: extra ? `${formatK(extra)} above the cap` : 'Within the cap', tone: extra ? 'bad' : undefined, info: 'With this contract’s own days to invoice and collect. The P&L tab assumes invoices one month after the work, so the two differ.' },
+      <Strip label="Key figures" items={[
+        { label: 'Invoiced', value: formatWholeK(bill.invoicedToDate), sub: '' },
+        { label: 'Collected', value: formatWholeK(bill.collectedToDate), sub: '' },
+        { label: 'To collect', value: formatWholeK(bill.receivables), sub: '', info: `Receivables, expected within ${c.daysToCollect} days.` },
+        { label: 'Not invoiced', value: formatWholeK(bill.wip), sub: '', info: 'Work in progress: earned but not invoiced yet.' },
+        { label: 'Working capital', value: formatWholeK(bill.workingCapitalRequired), sub: '', tone: bill.workingCapitalRequired > cap ? 'bad' : undefined, status: bill.workingCapitalRequired > cap ? 'above the cap' : 'within the cap', info: `Required now: work in progress + receivables − payables of ${formatK(bill.payables)}. The cap is ${formatK(cap)}.` },
+        { label: 'Peak cash', value: formatWholeK(bill.peakCashNeed), sub: '', tone: extra ? 'bad' : undefined, status: extra ? 'above the cap' : 'within the cap', info: `The most cash this contract needs at one time. ${extra ? `${formatK(extra)} above the cap` : 'Within the cap'}. With this contract’s own days to invoice and collect. The P&L tab assumes invoices one month after the work, so the two differ.` },
       ]} />
       <div className={s.two}>
         <section className={s.box} aria-label="Cash position over the contract">

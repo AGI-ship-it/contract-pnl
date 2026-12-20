@@ -6,7 +6,7 @@ import { COST_KEYS, ROLE_NAMES } from './reference.ts';
 
 export const STAGES = [
   { name: 'Create', hint: 'Contract details' },
-  { name: 'Sub-jobs and budget', hint: 'Split, budget, HOD approval' },
+  { name: 'Sub Jobs & Budget', hint: 'Split, budget, HOD approval' },
   { name: 'In delivery', hint: 'Monthly P&L and forecast' },
   { name: 'Completed', hint: 'Final P&L' },
 ];

@@ -12,7 +12,7 @@ export const useParts = makeStyles({
   row: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' },
   between: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' },
   grow: { flex: 1 },
-  title: { fontFamily: 'inherit', fontSize: '15px', lineHeight: '22px', fontWeight: tokens.fontWeightSemibold, margin: 0 },
+  title: { fontSize: '15px', lineHeight: '22px', fontWeight: tokens.fontWeightSemibold, margin: 0 },
   muted: { fontSize: '13px', lineHeight: '18px', color: tokens.colorNeutralForeground3, margin: 0 },
   text: { fontSize: '14px', lineHeight: '20px', margin: 0 },
   bad: { color: tokens.colorStatusDangerForeground1 },
@@ -42,13 +42,13 @@ export const useParts = makeStyles({
     '& .warn': { color: tokens.colorStatusWarningForeground1 },
     '& .soft': { color: tokens.colorNeutralForeground3 },
   },
-  tiles: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' },
-  tile: { position: 'relative', display: 'flex', flexDirection: 'column', gap: '2px', padding: '14px 16px', borderRadius: '12px', backgroundColor: tokens.colorNeutralBackground3, minWidth: 0 },
   tileBad: { backgroundColor: tokens.colorStatusDangerBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorStatusDangerBorder1}` },
   tileWarn: { backgroundColor: tokens.colorStatusWarningBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorStatusWarningBorder1}` },
-  tileLabel: { fontSize: '12px', lineHeight: '16px', color: tokens.colorNeutralForeground3, paddingRight: '18px' },
-  tileValue: { fontSize: '20px', lineHeight: '28px', fontWeight: tokens.fontWeightBold, fontVariantNumeric: 'tabular-nums' },
-  tileSub: { fontSize: '12px', lineHeight: '16px', color: tokens.colorNeutralForeground2 },
+  // The same figures on one slim line
+  strip: { display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '4px', borderRadius: '12px', boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke2}`, backgroundColor: tokens.colorNeutralBackground1 },
+  stripItem: { flex: '1 1 auto', display: 'flex', alignItems: 'center', gap: '6px', minHeight: '32px', padding: '0 10px', boxSizing: 'border-box', borderRadius: '8px', fontSize: '13px', lineHeight: '18px', whiteSpace: 'nowrap', color: tokens.colorNeutralForeground3},
+  stripValue: { fontSize: '14px', fontWeight: tokens.fontWeightBold, color: tokens.colorNeutralForeground1, fontVariantNumeric: 'tabular-nums' },
+  stripInfo: { position: 'relative', width: '22px', height: '22px', flexShrink: 0, '& > button': { top: 0, right: 0, width: '22px', height: '22px' } },
   // Messages
   notice: { display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 14px', borderRadius: '10px', fontSize: '13px', lineHeight: '19px', backgroundColor: tokens.colorBrandBackground2, '& > svg': { flexShrink: 0, marginTop: '1px', color: tokens.colorBrandForeground2 } },
   noticeBad: { backgroundColor: tokens.colorStatusDangerBackground1, '& > svg': { flexShrink: 0, marginTop: '1px', color: tokens.colorStatusDangerForeground1 } },
@@ -72,18 +72,19 @@ export const useParts = makeStyles({
 
 export const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
-export interface TileData { label: string; value: string; sub: string; tone?: 'good' | 'warn' | 'bad'; info?: string }
-export function Tiles({ items }: { items: TileData[] }) {
+export interface TileData { label: string; value: string; sub: string; tone?: 'good' | 'warn' | 'bad'; info?: ReactNode }
+/** Key figures on one slim strip: name, figure and a short note. The rest is behind the info icon. */
+export function Strip({ label, items }: { label: string; items: (TileData & { /** Says in words what the colour says */ status?: string; action?: ReactNode })[] }) {
   const s = useParts();
   return (
-    <div className={s.tiles}>
+    <div className={s.strip} role="group" aria-label={label}>
       {items.map((t) => (
-        <div key={t.label} className={mergeClasses(s.tile, t.tone === 'bad' && s.tileBad, t.tone === 'warn' && s.tileWarn)}>
-          {t.info && <InfoTip label={t.label}>{t.info}</InfoTip>}
-          <span className={s.tileLabel}>{t.label}</span>
-          <span className={mergeClasses(s.tileValue, t.tone && s[t.tone])}>{t.value}</span>
-          <span className={s.tileSub}>{t.sub}</span>
-        </div>
+        <span key={t.label} role="group" aria-label={t.status ? `${t.label}: ${t.status}` : t.label} className={mergeClasses(s.stripItem, t.tone === 'bad' && s.tileBad, t.tone === 'warn' && s.tileWarn)}>
+          {(t.tone === 'bad' || t.tone === 'warn') && <TriangleAlert size={15} className={s[t.tone]} aria-hidden />}
+          {t.label}<b className={mergeClasses(s.stripValue, t.tone && s[t.tone])}>{t.value}</b>{t.sub}
+          {t.info && <span className={s.stripInfo}><InfoTip label={t.label}>{t.info}</InfoTip></span>}
+          {t.action}
+        </span>
       ))}
     </div>
   );

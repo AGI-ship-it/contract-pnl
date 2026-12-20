@@ -5,7 +5,7 @@ import { formatK, formatNumber, monthAt, monthShort, round1, sum, THOUSAND } fro
 import { manpowerRows } from '../../lib/pnl/manpower';
 import { usePnl } from '../../state/pnlStore';
 import { RequestTable } from '../pnl/RequestTable';
-import { Tiles, cx, useParts } from '../pnl/parts';
+import { Strip, cx, useParts } from '../pnl/parts';
 import type { TabProps } from './Delivery';
 import { StaffDialog } from './requestDialogs';
 
@@ -23,11 +23,11 @@ export function ManpowerTab({ contract: c, view, picker }: TabProps) {
   return (
     <div className={s.stack}>
       <div className={s.row}>{picker}<span className={s.muted}>{has ? `Month ${monthShort(monthAt(c, c.monthsPosted - 1))} · ${THOUSAND} a month` : 'No actuals posted yet'}</span></div>
-      <Tiles items={[
-        { label: 'Budgeted headcount', value: formatNumber(total((r) => r.budget)), sub: 'From D365 budget' },
-        { label: 'Deployed headcount', value: has ? formatNumber(deployed) : '–', sub: 'From WMS', tone: has && deployed > total((r) => r.budget + r.extra) ? 'bad' : undefined },
-        { label: 'Budgeted cost', value: formatK(total((r) => r.budgetCost)), sub: 'From D365 budget' },
-        { label: 'Actual cost', value: has ? formatK(actual) : '–', sub: 'Cost to company from HCM', tone: has && actual > total((r) => r.budgetCost) ? 'bad' : undefined },
+      <Strip label="Key figures" items={[
+        { label: 'Budgeted headcount', value: formatNumber(total((r) => r.budget)), sub: '', info: 'From the D365 budget.' },
+        { label: 'Deployed headcount', value: has ? formatNumber(deployed) : '–', sub: '', info: 'From WMS.', tone: has && deployed > total((r) => r.budget + r.extra) ? 'bad' : undefined },
+        { label: 'Budgeted cost', value: formatK(total((r) => r.budgetCost)), sub: '', info: 'From the D365 budget.' },
+        { label: 'Actual cost', value: has ? formatK(actual) : '–', sub: '', info: 'Cost to company, from HCM.', tone: has && actual > total((r) => r.budgetCost) ? 'bad' : undefined },
       ]} />
       <section className={s.box} aria-label="Headcount by role">
         <div className={s.between}><h3 className={s.title}>Headcount by role</h3>{canAsk && <span className={s.row}><span className={s.muted}>You see the effect on margin before you send it.</span><Button appearance="primary" onClick={() => setAsking(true)}>Request extra staff</Button></span>}</div>

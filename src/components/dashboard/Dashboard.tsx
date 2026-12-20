@@ -10,6 +10,7 @@ import { CommandBar } from '../CommandBar';
 import { EmptyState } from '../EmptyState';
 import { InfoTip } from '../pnl/InfoTip';
 import { LineChart } from '../pnl/charts';
+import { ViewToggle } from '../pnl/ViewToggle';
 import { Chip, PageHeader, useListTableStyles } from '../ui';
 import type { DeliveryTab, OpenContract } from '../contracts/ContractForm';
 import { Overview } from './Overview';
@@ -17,13 +18,13 @@ import { Overview } from './Overview';
 const useStyles = makeStyles({
   page: { display: 'flex', flexDirection: 'column', gap: '20px' },
   // Grey panels with white cards inside, as on the work order dashboard
-  panel: { backgroundColor: tokens.colorNeutralBackground3, borderRadius: '16px', padding: '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 },
+  panel: { backgroundColor: 'var(--panel-bg)', borderRadius: '16px', padding: '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 },
   head: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minHeight: '32px' },
-  title: { fontFamily: 'inherit', fontSize: '13px', lineHeight: '18px', fontWeight: tokens.fontWeightBold, letterSpacing: '0.08em', textTransform: 'uppercase', margin: 0 },
+  title: { fontSize: '13px', lineHeight: '18px', fontWeight: tokens.fontWeightBold, letterSpacing: '0.08em', textTransform: 'uppercase', margin: 0 },
   sub: { fontSize: '13px', color: tokens.colorNeutralForeground3 },
   end: { marginLeft: 'auto' },
   kpis: { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px', '@media (max-width: 1200px)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' } },
-  kpi: { position: 'relative', height: '136px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: '4px', padding: '12px 8px', borderRadius: '12px', backgroundColor: tokens.colorNeutralBackground1, minWidth: 0 },
+  kpi: { position: 'relative', height: '136px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: '4px', padding: '12px 8px', borderRadius: '12px', backgroundColor: tokens.colorNeutralBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke2}`, minWidth: 0 },
   kpiBad: { backgroundColor: tokens.colorStatusDangerBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorStatusDangerBorder1}` },
   kpiLabel: { fontSize: '12px', lineHeight: '16px', color: tokens.colorNeutralForeground3 },
   kpiValue: { fontSize: '18px', lineHeight: '24px', fontWeight: tokens.fontWeightBold, fontVariantNumeric: 'tabular-nums' },
@@ -34,7 +35,7 @@ const useStyles = makeStyles({
   pair: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '16px', alignItems: 'stretch', '@media (max-width: 1000px)': { gridTemplateColumns: 'minmax(0, 1fr)' } },
   task: {
     display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto 16px', gap: '12px', alignItems: 'center', padding: '10px 12px', width: '100%', textAlign: 'left',
-    borderRadius: '12px', border: 'none', backgroundColor: tokens.colorNeutralBackground1, font: 'inherit', color: 'inherit', cursor: 'pointer',
+    borderRadius: '12px', border: 'none', backgroundColor: tokens.colorNeutralBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke2}`, font: 'inherit', color: 'inherit', cursor: 'pointer',
     ':hover': { boxShadow: `0 0 0 1px ${tokens.colorNeutralStroke1}, ${tokens.shadow4}` },
     ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '2px' },
   },
@@ -43,9 +44,9 @@ const useStyles = makeStyles({
   taskText: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
   taskTitle: { fontWeight: tokens.fontWeightSemibold, fontSize: '14px' },
   drop: { minWidth: '160px', width: '180px' },
-  card: { backgroundColor: tokens.colorNeutralBackground1, borderRadius: '12px', padding: '14px 16px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px' },
+  card: { backgroundColor: tokens.colorNeutralBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke2}`, borderRadius: '12px', padding: '14px 16px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px' },
   cardHead: { display: 'flex', alignItems: 'baseline', gap: '8px', justifyContent: 'space-between', flexWrap: 'wrap' },
-  cardTitle: { fontFamily: 'inherit', fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold, margin: 0 },
+  cardTitle: { fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold, margin: 0 },
   note: { fontSize: '12px', color: tokens.colorNeutralForeground3 },
   bars: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '18px 28px' },
   barTop: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '13px' },
@@ -115,7 +116,7 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
           <EmptyState card icon={ChartColumn} title="No contract is in delivery yet">Charts appear once a contract is active.</EmptyState>
         ) : (
           <>
-            <Overview asTable={asTable} onAsTable={setAsTable} />
+            <Overview />
 
             {line && (
               <section className={s.panel} aria-label="Trend">
@@ -124,6 +125,7 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
                   <Dropdown className={mergeClasses(s.drop, s.end)} style={{ width: 230 }} aria-label="Metric" expandIcon={<ChevronDown size={16} />} appearance="filled-darker" value={METRICS.find((m) => m.key === metric)!.label} selectedOptions={[metric]} onOptionSelect={(_, d) => d.optionValue && setMetric(d.optionValue as Metric)}>
                     {METRICS.map((m) => <Option key={m.key} value={m.key}>{m.label}</Option>)}
                   </Dropdown>
+                  <ViewToggle chart="Trend" asTable={asTable} onChange={setAsTable} />
                 </div>
                 <div className={s.card}>
                   <LineChart label={METRICS.find((m) => m.key === metric)!.label} months={line.months.map(monthShort)} posted={line.posted} values={line.values} budget={line.budget} unit={line.unit} asTable={asTable} />

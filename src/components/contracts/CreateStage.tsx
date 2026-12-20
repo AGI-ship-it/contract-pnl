@@ -46,13 +46,12 @@ export function CreateStage({ contract: c }: { contract: Contract }) {
   );
   return (
     <>
-      {role !== 'commercial' ? <Notice>Only the commercial team edits the setup.</Notice>
-        : c.status === 'Active' ? <Notice>The contract is active. Changes now go through a budget revision.</Notice> : null}
+      {role !== 'commercial' && <Notice>Only the commercial team edits the setup.</Notice>}
       {section('General', '', (
         <>
           {c.wonBid
             ? <Notice><span>Linked to won bid <b>{c.wonBid}</b> in D365. Name, client, value and duration come from the bid.</span></Notice>
-            : <Notice tone={c.status === 'New' || c.status === 'Draft' ? 'bad' : 'info'}>Not linked to a bid in D365. You connect the budget in step 2.</Notice>}
+            : null}
           <div className={s.fields}>
             {c.wonBid && <TextField label="Won bid (D365)" value={c.wonBid} disabled />}
             <TextField label="Contract ID" value={c.id} disabled />
@@ -75,7 +74,7 @@ export function CreateStage({ contract: c }: { contract: Contract }) {
           {number('Approved working capital', 'approvedWorkingCapital', can)}
         </div>
       ))}
-      {c.status === 'New' && <Notice><span>Sub-jobs, revenue split, cost budget and manpower plan come in the next stage: <b>Sub-jobs and budget</b>. Fill in the details above, then press Next step.</span></Notice>}
+      {c.status === 'New' && <Notice><span>Sub-jobs, revenue split, cost budget and manpower plan come in the next stage: <b>Sub Jobs &amp; Budget</b>. Fill in the details above, then press Next step.</span></Notice>}
     </>
   );
 }

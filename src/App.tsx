@@ -1,6 +1,6 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, FluentProvider, Toaster, makeStyles, tokens } from '@fluentui/react-components';
 import { CircleCheckBig, Database, FileText, LayoutDashboard, TriangleAlert } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ContractForm, type OpenContract, type OpenTarget } from './components/contracts/ContractForm';
 import { ContractsList } from './components/contracts/ContractsList';
 import { NewContractDialog } from './components/contracts/NewContractDialog';
@@ -138,7 +138,7 @@ export default function App() {
 
   return (
     <FluentProvider theme={isDark ? darkTheme : lightTheme} customStyleHooks_unstable={secondaryButtonHooks(isDark)}>
-      <div className={s.app} style={{ ...chartVars(isDark), backgroundColor: isDark ? tokens.colorNeutralBackground2 : ds.white }}>
+      <div className={s.app} style={{ ...chartVars(isDark), '--page-bg': isDark ? tokens.colorNeutralBackground2 : ds.white, '--panel-bg': isDark ? tokens.colorNeutralBackground3 : ds.neutral50, '--step-done': isDark ? '#7FCB9A' : '#2F7A4B', backgroundColor: 'var(--page-bg)' } as CSSProperties}>
         <DarkMode.Provider value={isDark}><PnlProvider><Shell isDark={isDark} onToggleTheme={() => setIsDark((v) => !v)} /></PnlProvider></DarkMode.Provider>
       </div>
     </FluentProvider>

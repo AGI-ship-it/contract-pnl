@@ -53,7 +53,7 @@ const useStyles = makeStyles({
   title: { margin: 0, fontFamily: HEADING_FONT, fontWeight: 600, color: tokens.colorNeutralForeground1, textWrap: 'balance', overflowWrap: 'anywhere' },
   titleLg: { fontSize: '18px', lineHeight: '26px' },
   titleMd: { fontSize: '16px', lineHeight: '22px' },
-  titleSm: { fontFamily: 'inherit', fontSize: '13px', lineHeight: '18px' },
+  titleSm: { fontSize: '13px', lineHeight: '18px' },
   body: { margin: 0, maxWidth: '420px', fontSize: '13px', lineHeight: '20px', textWrap: 'pretty' },
   bodySm: { fontSize: '12px', lineHeight: '17px' },
   actions: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' },

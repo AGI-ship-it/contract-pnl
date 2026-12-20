@@ -1,6 +1,6 @@
 /** Shared presentational pieces for the list and record pages. */
 import { Caption1, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { ds } from '../design/colors';
 import { HEADING_FONT } from '../design/type';
 
@@ -109,6 +109,33 @@ export function PageHeader({ title, count, children }: { title: string; count?: 
       <h1 className={s.title}>{title}</h1>
       {count && <Text className={s.muted}>{count}</Text>}
       {children}
+    </div>
+  );
+}
+
+const useToggleStyles = makeStyles({
+  track: { display: 'inline-flex', padding: '3px', borderRadius: '999px', backgroundColor: tokens.colorNeutralBackground4, boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke2}` },
+  option: {
+    height: '26px', padding: '0 14px', border: 'none', borderRadius: '999px', backgroundColor: 'transparent', color: tokens.colorNeutralForeground2, font: 'inherit', fontSize: '13px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap', cursor: 'pointer',
+    ':hover': { color: tokens.colorNeutralForeground1 }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '1px' },
+  },
+  on: { backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorBrandForeground1, boxShadow: tokens.shadow4, ':hover': { color: tokens.colorBrandForeground1 } },
+});
+
+/** Two or three views of the same thing in one track: exactly one is on. Arrow keys move between them. */
+export function Toggle<K extends string>({ options, value, onChange, label }: { options: { key: K; label: string }[]; value: K; onChange: (key: K) => void; label: string }) {
+  const s = useToggleStyles();
+  const step = (e: KeyboardEvent<HTMLDivElement>) => {
+    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const next = (options.findIndex((o) => o.key === value) + by + options.length) % options.length;
+    onChange(options[next].key);
+    (e.currentTarget.children[next] as HTMLElement).focus();
+  };
+  return (
+    <div className={s.track} role="tablist" aria-label={label} onKeyDown={step}>
+      {options.map((o) => <button key={o.key} type="button" role="tab" aria-selected={o.key === value} tabIndex={o.key === value ? 0 : -1} className={mergeClasses(s.option, o.key === value && s.on)} onClick={() => onChange(o.key)}>{o.label}</button>)}
     </div>
   );
 }

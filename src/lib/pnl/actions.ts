@@ -85,11 +85,11 @@ export function deleteContract(data: PnlData, id: string): PnlData {
 }
 
 export const toBudgetStage = (data: PnlData, id: string, by: RoleKey) =>
-  logEvent(patchContract(data, id, { status: 'Draft' }), id, by, 'Stage', 'Stage moved to Sub-jobs and budget');
+  logEvent(patchContract(data, id, { status: 'Draft' }), id, by, 'Stage', 'Stage moved to Sub Jobs & Budget');
 export const backToCreate = (data: PnlData, id: string, by: RoleKey) =>
   logEvent(patchContract(data, id, { status: 'New' }), id, by, 'Stage', 'Stage moved back to Create');
 
-// ── Sub-jobs and budget ───────────────────────────────────────────────────────
+// ── Sub Jobs & Budget ───────────────────────────────────────────────────────
 
 /** Replace the plan and budget lines of these sub-jobs. */
 function writeBudget(data: PnlData, contractId: string, rows: { subJobId: string; roles: BudgetTotal['roles']; costs: Costs }[]): PnlData {

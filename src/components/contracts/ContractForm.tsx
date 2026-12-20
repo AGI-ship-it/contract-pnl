@@ -1,5 +1,5 @@
 import { Button, Popover, PopoverSurface, PopoverTrigger, ProgressBar, Tab, TabList, ToolbarButton, ToolbarDivider, Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Info, CalendarCheck, Check, CircleCheckBig, ClipboardList, FileText, GitFork, Lock, Pencil, Pin, Plus, Save, SaveAll, Trash2, type LucideIcon } from 'lucide-react';
+import { Info, Check, ClipboardList, Pencil, Pin, Save, SaveAll, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { HEADING_FONT } from '../../design/type';
 import { avatarTone, clientInitials } from '../../lib/avatar';
@@ -30,7 +30,9 @@ export type OpenContract = (contractId: string, target?: OpenTarget) => void;
 
 // The record page of the work order app: header card, stage cards, side card, next step at the bottom
 const useStyles = makeStyles({
-  page: { display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px' },
+  page: { display: 'flex', flexDirection: 'column', gap: '16px' },
+  // The contract header stays in view while the page scrolls. On very short windows it scrolls away.
+  top: { paddingTop: '16px', backgroundColor: 'var(--page-bg)', '@media (min-height: 600px)': { position: 'sticky', top: 0, zIndex: 5 } },
   card: { backgroundColor: tokens.colorNeutralBackground1, borderRadius: '12px', border: `1px solid ${tokens.colorNeutralStroke2}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04), 0 4px 14px rgba(0,0,0,0.04)', minWidth: 0 },
   header: { display: 'flex', alignItems: 'center', gap: '16px', padding: '12px 20px', flexWrap: 'wrap' },
   identity: { display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 0', minWidth: '280px' },
@@ -43,28 +45,34 @@ const useStyles = makeStyles({
   fact: { display: 'flex', flexDirection: 'column', gap: '1px', padding: '0 16px', borderLeft: `1px solid ${tokens.colorNeutralStroke2}`, ':first-child': { borderLeft: 'none' } },
   factValue: { fontWeight: tokens.fontWeightSemibold, fontSize: '13px', lineHeight: '18px' },
   factLabel: { color: tokens.colorNeutralForeground3, fontSize: '12px', lineHeight: '16px' },
-  tabs: { padding: '0 12px', borderTop: `1px solid ${tokens.colorNeutralStroke2}`, '& .fui-Tab': { paddingTop: '8px', paddingBottom: '8px' } },
-  main: { padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' },
-  stepper: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '6px', padding: '6px', borderRadius: '16px', backgroundColor: tokens.colorNeutralBackground3, overflowX: 'auto' },
+  tools: { marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '8px', paddingRight: '8px' },
+  tabs: { display: 'flex', alignItems: 'center', padding: '0 12px', borderTop: `1px solid ${tokens.colorNeutralStroke2}`, '& .fui-Tab': { paddingTop: '8px', paddingBottom: '8px' } },
+  hidden: { position: 'absolute', width: '1px', height: '1px', margin: 0, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
+  main: { padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: '16px' },
+  // A light grey band at the top of the card: four equal parts with circle and name in the middle, and a dashed line from edge to edge. Hover for the checks.
+  stepper: { display: 'flex', margin: '-16px -24px 0', padding: '18px 0', borderRadius: '11px 11px 0 0', backgroundColor: tokens.colorNeutralBackground3, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
+  stepCell: { flex: '1 1 0', minWidth: 'min-content', display: 'flex', alignItems: 'center', gap: '12px' },
   step: {
-    display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '10px', textAlign: 'left', minWidth: 0, padding: '12px 14px 14px', borderRadius: '11px', border: '1px solid transparent', backgroundColor: 'transparent', cursor: 'pointer', font: 'inherit', color: 'inherit',
-    ':hover': { backgroundColor: tokens.colorSubtleBackgroundHover }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' },
+    display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, padding: 0, border: 'none', borderRadius: '999px', backgroundColor: 'transparent', cursor: 'pointer', font: 'inherit', color: tokens.colorNeutralForeground1,
+    ':hover': { textDecorationLine: 'underline', textUnderlineOffset: '3px' }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '4px' },
   },
-  stepOn: { backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, boxShadow: '0 1px 2px rgba(24, 24, 27, 0.06), 0 6px 16px rgba(24, 24, 27, 0.07)', ':hover': { backgroundColor: tokens.colorNeutralBackground1 } },
-  stepTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' },
-  dot: { width: '34px', height: '34px', boxSizing: 'border-box', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: `1px solid ${tokens.colorNeutralStroke1}`, backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground3 },
-  dotDone: { color: tokens.colorStatusSuccessForeground1 },
-  dotNow: { border: 'none', backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand },
-  state: { display: 'inline-flex', alignItems: 'center', gap: '4px', height: '20px', padding: '0 8px', borderRadius: '999px', fontSize: '11px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap', backgroundColor: tokens.colorNeutralBackground4, color: tokens.colorNeutralForeground3 },
-  stateDone: { color: tokens.colorStatusSuccessForeground1 },
-  stateNow: { backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground2 },
+  stepDone: { color: 'var(--step-done)' },
+  stepNow: { color: tokens.colorBrandForeground1 },
+  dot: { width: '28px', height: '28px', boxSizing: 'border-box', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: tokens.fontWeightSemibold, backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorBrandForeground1, boxShadow: '0 1px 3px rgba(24, 24, 27, 0.08)' },
+  dotDone: { backgroundImage: 'linear-gradient(135deg, #67B583, #44905F)', color: '#fff' },
+  dotNow: { backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand },
+  // Another step is open: that one gets a ring
+  dotOpen: { boxShadow: `0 0 0 2px ${tokens.colorNeutralBackground3}, 0 0 0 4px ${tokens.colorBrandStroke1}` },
+  dotOpenDone: { boxShadow: `0 0 0 2px ${tokens.colorNeutralBackground3}, 0 0 0 4px var(--step-done)` },
+  link: { flex: 1, minWidth: '4px', height: 0, borderTop: `1.5px dashed ${tokens.colorNeutralStroke1}` },
+  linkDone: { borderTop: '1.5px dashed #55A271' },
+  stepLabel: { display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 },
+  oneLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  stepName: { fontSize: '13px', lineHeight: '17px', fontWeight: tokens.fontWeightSemibold },
+  stepNote: { '@media (max-width: 1200px)': { display: 'none' }, fontSize: '11px', lineHeight: '17px', color: tokens.colorNeutralForeground3 },
   stepText: { display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 },
-  stepNo: { fontSize: '10px', lineHeight: '14px', fontWeight: tokens.fontWeightBold, letterSpacing: '0.08em', textTransform: 'uppercase', color: tokens.colorNeutralForeground3 },
-  stepName: { fontSize: '14px', lineHeight: '19px', fontWeight: tokens.fontWeightSemibold },
   hint: { fontSize: '12px', lineHeight: '16px', color: tokens.colorNeutralForeground3 },
-  bar: { display: 'block', height: '3px', borderRadius: '999px', backgroundColor: tokens.colorNeutralStroke2, overflow: 'hidden' },
-  fill: { display: 'block', height: '100%', backgroundColor: 'var(--chart-1)' },
-  fillDone: { backgroundColor: 'var(--chart-good)' },
+  popTitle: { margin: 0, fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold },
   pop: { display: 'flex', flexDirection: 'column', gap: '8px', width: '320px' },
   check: { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' },
   box: { width: '14px', height: '14px', boxSizing: 'border-box', borderRadius: '4px', border: `1.5px solid ${tokens.colorNeutralStroke1}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
@@ -75,8 +83,6 @@ const useStyles = makeStyles({
   factWarn: { color: tokens.colorStatusWarningForeground1 },
   next: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', paddingTop: '16px', borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
 });
-
-const STAGE_ICON: LucideIcon[] = [FileText, GitFork, CalendarCheck, CircleCheckBig];
 
 export function ContractForm({ contract: c, target, onBack }: { contract: Contract; target?: OpenTarget; onBack: () => void }) {
   const s = useStyles();
@@ -113,7 +119,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
   const action = (() => {
     const month = monthShort(monthAt(c, c.monthsPosted));
     switch (c.status) {
-      case 'New': return commercial && primary('Next step', () => move((d) => toBudgetStage(d, c.id, role), 'Stage: Sub-jobs and budget', 'Connect the budget, split it into sub-jobs, then send it.'), doneCount < checks.length);
+      case 'New': return commercial && primary('Next step', () => move((d) => toBudgetStage(d, c.id, role), 'Stage: Sub Jobs & Budget', 'Connect the budget, split it into sub-jobs, then send it.'), doneCount < checks.length);
       case 'Draft': return commercial && <Button onClick={() => move((d) => backToCreate(d, c.id, role), 'Stage: Create')}>Back to step 1</Button>;
       case 'Waiting': return commercial ? <Button onClick={() => move((d) => recallBudget(d, c.id, role), 'Approval request recalled')}>Recall</Button>
         : role === 'headFinance' ? <AnswerBudget contractId={c.id} /> : jobs.filter((j) => j.hod === role).map((j) => <AnswerBudget key={j.id} subJob={j} />);
@@ -132,42 +138,37 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
 
   const main = (
     <section className={mergeClasses(s.card, s.main)} aria-label="Contract">
+      <h2 className={s.hidden}>{STAGES[shown].name}</h2>
       <nav className={s.stepper} aria-label="Stages">
         {STAGES.map((x, i) => {
           const isDone = done(i);
           const active = !isDone && i === now;
           const list = stageChecks(data, c, i);
-          const Icon = STAGE_ICON[i];
           const ok = list.filter((y) => y.done).length;
           return (
-            <Popover key={x.name} openOnHover mouseLeaveDelay={200} withArrow positioning="below">
+            <div key={x.name} className={s.stepCell}>
+            <span className={mergeClasses(s.link, (i === 0 || done(i - 1)) && s.linkDone)} aria-hidden />
+            <Popover openOnHover mouseLeaveDelay={200} withArrow positioning="below">
               <PopoverTrigger disableButtonEnhancement>
-                <button type="button" className={mergeClasses(s.step, i === shown && s.stepOn)} aria-current={active ? 'step' : undefined} aria-label={`Step ${i + 1}. ${x.name}, ${isDone ? 'done' : active ? 'in progress' : 'not started'}`} onClick={() => setLooking(i === now ? null : i)}>
-                  <span className={s.stepTop}>
-                    <span className={mergeClasses(s.dot, isDone && s.dotDone, active && s.dotNow)}>{isDone ? <Check size={17} strokeWidth={3} /> : <Icon size={17} />}</span>
-                    <span className={mergeClasses(s.state, isDone && s.stateDone, active && s.stateNow)}>{isDone ? 'Done' : active ? 'In progress' : i === now + 1 ? 'Up next' : <><Lock size={10} />Locked</>}</span>
+                <button type="button" className={mergeClasses(s.step, isDone && s.stepDone, active && s.stepNow)} aria-current={active ? 'step' : undefined} aria-label={`Step ${i + 1}. ${x.name}, ${isDone ? 'done' : active ? `in progress, ${i === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${ok} of ${list.length} checks done`}` : 'not started'}`} onClick={() => setLooking(i === now ? null : i)}>
+                  <span className={mergeClasses(s.dot, isDone && s.dotDone, active && s.dotNow, i === shown && !active && (isDone ? s.dotOpenDone : s.dotOpen))}>{isDone ? <Check size={15} strokeWidth={3} /> : i + 1}</span>
+                  <span className={s.stepLabel}>
+                    <span className={mergeClasses(s.stepName, s.oneLine)}>{x.name}</span>
+                    {active && <span className={mergeClasses(s.stepNote, s.oneLine)}>{i === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${ok} of ${list.length} checks done`}</span>}
                   </span>
-                  <span className={s.stepText}>
-                    <span className={s.stepNo}>Step {i + 1}</span><span className={s.stepName}>{x.name}</span>
-                    <span className={s.hint}>{isDone ? 'Completed' : active ? (i === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${ok} of ${list.length} checks done`) : x.hint}</span>
-                  </span>
-                  <span className={s.bar} aria-hidden><span className={mergeClasses(s.fill, isDone && s.fillDone)} style={{ width: isDone ? '100%' : active ? `${(i === 2 ? c.monthsPosted / c.months : ok / list.length) * 100}%` : 0 }} /></span>
                 </button>
               </PopoverTrigger>
               <PopoverSurface className={s.pop}>
-                <b>{i + 1}. {x.name}{active ? '' : isDone ? ' · done' : ' · not started'}</b>
+                <h3 className={s.popTitle}>{i + 1}. {x.name}{active ? '' : isDone ? ' · done' : ' · not started'}</h3>
                 {active && <ProgressBar value={i === 2 ? c.monthsPosted / c.months : ok / list.length} />}
                 {list.map((y) => { const yes = isDone || y.done; return <span key={y.label} className={s.check}><span className={mergeClasses(s.box, yes && s.boxDone)}>{yes && <Check size={10} strokeWidth={4} aria-label="Done" />}</span>{y.label}</span>; })}
               </PopoverSurface>
             </Popover>
+            <span className={mergeClasses(s.link, isDone && s.linkDone)} aria-hidden />
+            </div>
           );
         })}
       </nav>
-      <div className={s.nameRow}>
-        <h2 className={s.screenTitle}>{STAGES[shown].name}</h2>
-        <Facts contract={c} view={isHod(role) ? view : 'all'} />
-        <Button style={{ marginLeft: 'auto' }} icon={<ClipboardList size={16} />} onClick={() => setLogOpen(true)}>Log activity</Button>
-      </div>
       {body}
       <div className={s.next} aria-label="Next step">
         {shown !== now ? (
@@ -193,6 +194,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
         <ToolbarDivider />
       </CommandBar>
       <div className={s.page}>
+        <div className={s.top} data-sticky-top>
         <section className={s.card} aria-label="Contract header">
           <div className={s.header}>
             <div className={s.identity}>
@@ -212,11 +214,18 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
               <div className={s.fact}><PersonAvatar name={owner} size={30} label={<span className={s.stepText}><span className={s.factValue}>{owner}</span><span className={s.factLabel}>Owner</span></span>} /></div>
             </div>
           </div>
-          <TabList className={s.tabs} selectedValue={page} onTabSelect={(_, d) => setPage(d.value as 'main' | 'log')}><Tab value="main">Main</Tab><Tab value="log">Log ({log.length})</Tab></TabList>
+          <div className={s.tabs}>
+            <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as 'main' | 'log')}><Tab value="main">Main</Tab><Tab value="log">Log ({log.length})</Tab></TabList>
+            <span className={s.tools}>
+              {page === 'main' && <Facts contract={c} view={isHod(role) ? view : 'all'} />}
+              <Button size="small" icon={<ClipboardList size={14} />} onClick={() => setLogOpen(true)}>Log activity</Button>
+            </span>
+          </div>
         </section>
+        </div>
         {page === 'log' ? (
           <section className={mergeClasses(s.card, s.main)} aria-label="Log">
-            <div className={s.nameRow}><h2 className={s.screenTitle}>Log</h2><span className={s.hint}>Events on this contract, newest first</span><Button style={{ marginLeft: 'auto' }} icon={<Plus size={16} />} onClick={() => setLogOpen(true)}>Log activity</Button></div>
+            <div className={s.nameRow}><h2 className={s.screenTitle}>Log</h2><span className={s.hint}>Events on this contract, newest first</span></div>
             <ActivityTimeline activities={log} />
           </section>
         ) : main}
