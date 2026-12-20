@@ -1,0 +1,77 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { margin: 0; min-height: 100%; }
+/* UAE dirham sign (U+20C3): a one-glyph font so amounts show the sign; other text falls through to Inter */
+@font-face { font-family: 'Dirham'; src: url('/fonts/dirham-official.woff2') format('woff2'); unicode-range: U+20C3; font-display: block; }
+body { font-family: 'Dirham', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-feature-settings: 'cv11'; -webkit-font-smoothing: antialiased; }
+/* Headings use Outfit (Orbit font/heading); body text stays Inter. */
+h1, h2, h3, h4, h5, h6, .fui-DialogTitle, .fui-DrawerHeaderTitle__heading { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+/* Lucide icons size to the surrounding font-size, like Fluent icons. */
+svg.lucide { width: 1em; height: 1em; stroke-width: 1.75; flex-shrink: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Text, error and radius values follow Orbit, shared with the Tenders prototype. */
+
+/* Form pattern (all fields): medium-weight grey label, tight red asterisk,
+   40px filled light-grey box with a grey bottom line, grey hint below. */
+.fui-FluentProvider .fui-Field__label { font-size: 13px; font-weight: 600; color: #3F3F46; padding-bottom: 6px; }
+.fui-FluentProvider .fui-Field__label .fui-Label__required { color: #D63330; padding-left: 6px; }
+.fui-FluentProvider .fui-Field__hint { color: var(--colorNeutralForeground3); font-size: 13px; padding-top: 6px; }
+
+.fui-FluentProvider .fui-Input,
+.fui-FluentProvider .fui-Dropdown,
+.fui-FluentProvider .fui-Combobox,
+.fui-FluentProvider .fui-Textarea,
+.fui-FluentProvider .fui-Select__select {
+  background-color: #F4F4F5;
+  border-radius: 10px;
+  border-color: transparent;
+  border-bottom-color: #71717A;
+}
+.fui-FluentProvider .fui-Input:hover,
+.fui-FluentProvider .fui-Dropdown:hover,
+.fui-FluentProvider .fui-Combobox:hover,
+.fui-FluentProvider .fui-Textarea:hover,
+.fui-FluentProvider .fui-Select__select:hover { border-bottom-color: #71717A; }
+
+.fui-FluentProvider .fui-Field .fui-Input,
+.fui-FluentProvider .fui-Field .fui-Dropdown,
+.fui-FluentProvider .fui-Field .fui-Combobox { min-height: 38px; }
+.fui-FluentProvider .fui-Field .fui-Select__select { height: 38px; }
+.fui-FluentProvider .fui-Field .fui-Input__input,
+.fui-FluentProvider .fui-Field .fui-Dropdown__button,
+.fui-FluentProvider .fui-Field .fui-Select__select,
+.fui-FluentProvider .fui-Field .fui-Textarea__textarea { font-size: 13px; color: #2A2320; }
+.fui-FluentProvider .fui-Field .fui-Input__input::placeholder,
+.fui-FluentProvider .fui-Field .fui-Textarea__textarea::placeholder { color: #66574F; }
+.fui-FluentProvider .fui-Field .fui-Dropdown__button { padding-left: 12px; }
+.fui-FluentProvider .fui-Field .fui-Input__input { padding-left: 12px; }
+
+/* Dropdown lists: same look as the fields (no system menus) */
+.fui-Listbox.fui-Listbox { border-radius: 10px; padding: 4px; }
+.fui-Option.fui-Option { font-size: 13px; min-height: 36px; border-radius: 6px; }
+
+/* Button icons scale with the button's text (about 14px on small buttons, 16px on regular ones)
+   instead of Fluent's fixed 20px box, so icons sit in proportion to the label. */
+.fui-Button .fui-Button__icon { font-size: 1.15em; width: auto; height: auto; }
+.fui-Button .fui-Button__icon > svg.lucide { stroke-width: 1.75; }
+
+/* Input text is 13px everywhere (design system) */
+.fui-FluentProvider .fui-Input__input,
+.fui-FluentProvider .fui-Textarea__textarea,
+.fui-FluentProvider .fui-Dropdown__button,
+.fui-FluentProvider .fui-Combobox__input,
+.fui-FluentProvider .fui-Select__select,
+.fui-FluentProvider input:not([type=checkbox]):not([type=radio]),
+.fui-FluentProvider textarea,
+.fui-FluentProvider .fui-Field .fui-Input__input,
+.fui-FluentProvider .fui-Field .fui-Dropdown__button,
+.fui-FluentProvider .fui-Field .fui-Textarea__textarea,
+.fui-FluentProvider .fui-Field .fui-Select__select,
+.fui-Option.fui-Option,
+.fui-FluentProvider [contenteditable=true] { font-size: 13px; }
+
+/* Buttons are fully rounded, as in Tenders (Orbit radius/full). */
+.fui-FluentProvider .fui-Button { border-radius: 999px; }
+
+/* Checkboxes: rounded corners, primary dark (Purple 800) when ticked */
+.fui-FluentProvider .fui-Checkbox__indicator { border-radius: 6px; }
