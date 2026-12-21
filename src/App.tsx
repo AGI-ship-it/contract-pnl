@@ -106,7 +106,20 @@ function Shell({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: () =
             : <Dashboard key={role} onOpen={open} onNew={() => setCreating(true)} />}
         </main>
       </div>
-      {creating && <NewContractDialog onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setPage('contracts'); open(id); }} />}
+      {/* Only the commercial team creates contracts. Other roles can switch, and go straight on to the new contract. */}
+      <Dialog open={creating && role !== 'commercial'} onOpenChange={(_, d) => !d.open && setCreating(false)}>
+        <DialogSurface>
+          <DialogBody>
+            <DialogTitle>Switch to the commercial team?</DialogTitle>
+            <DialogContent>Only the commercial team creates contracts. You are signed in as {ROLE_NAMES[role]}.</DialogContent>
+            <DialogActions>
+              <Button onClick={() => setCreating(false)}>Cancel</Button>
+              <Button appearance="primary" onClick={() => { setRole('commercial'); notify(`Signed in as ${ROLE_NAMES.commercial}`, undefined, { intent: 'info' }); }}>Switch and continue</Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
+      {creating && role === 'commercial' && <NewContractDialog onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setPage('contracts'); open(id); }} />}
       <Dialog open={resetOpen} onOpenChange={(_, d) => setResetOpen(d.open)}>
         <DialogSurface>
           <DialogBody>

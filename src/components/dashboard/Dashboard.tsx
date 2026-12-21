@@ -87,7 +87,7 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
   return (
     <>
       <CommandBar shareLabel="Dashboard">
-        <ToolbarButton icon={<Plus />} disabled={role !== 'commercial'} title={role === 'commercial' ? undefined : 'Only the commercial team creates contracts'} onClick={onNew}>New contract</ToolbarButton>
+        <ToolbarButton icon={<Plus />} onClick={onNew}>New contract</ToolbarButton>
         <ToolbarDivider />
       </CommandBar>
       <PageHeader title="Dashboard" count={`${isHod(role) ? `Your contracts as ${ROLE_NAMES[role]}` : 'All contracts'} · ${THOUSAND}`} />

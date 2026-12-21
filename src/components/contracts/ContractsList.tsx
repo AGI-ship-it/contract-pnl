@@ -58,7 +58,7 @@ export function ContractsList({ onOpen, onNew }: { onOpen: (id: string) => void;
   return (
     <>
       <CommandBar shareLabel="Contracts list">
-        <ToolbarButton icon={<Plus />} disabled={role !== 'commercial'} title={role === 'commercial' ? undefined : 'Only the commercial team creates contracts'} onClick={onNew}>New</ToolbarButton>
+        <ToolbarButton icon={<Plus />} onClick={onNew}>New</ToolbarButton>
         <ToolbarButton icon={<FileSpreadsheet />} disabled={!rows.length} onClick={exportList}>Export to Excel</ToolbarButton>
         <ToolbarDivider />
       </CommandBar>
