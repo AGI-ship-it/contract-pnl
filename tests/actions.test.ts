@@ -117,12 +117,6 @@ test('requests follow their route, one role at a time', () => {
   assert.equal(openBook(d, HARBOUR).approvedWorkingCapital, 1100);
   assert.ok(!openAlerts(d, 'commercial').some((a) => a.contract.id === HARBOUR && a.kind === 'workingCapital'));
 
-  const ask = { subJobId: `${HARBOUR}-02`, role: 'Technicians', headcount: 5, costPerHead: 3.5, from: 4 };
-  const effect = act.staffEffect(d, HARBOUR, ask);
-  d = act.requestStaff(d, HARBOUR, ask, 'hodMep');
-  d = act.answerRequest(d, 'staff', d.staff[0].id, 'Approved', 'headOps');
-  assert.equal(computePnl(openBook(d, HARBOUR), ask.subJobId).forecastPct, effect.after.forecastPct);
-
   // Harbour 01 is 138.1K over on 4,896K of revenue: under 3%, so Commercial alone. 02 has the seeded 520K to Finance.
   d = act.answerRequest(d, 'revisions', 'REV-0001', 'Approved', 'headFinance');
   assert.equal(d.revisions[0].status, 'Approved');

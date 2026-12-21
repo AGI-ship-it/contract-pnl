@@ -1,5 +1,5 @@
 import { Button, makeStyles } from '@fluentui/react-components';
-import { FilePenLine, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { FilePenLine, Wallet, type LucideIcon } from 'lucide-react';
 import { answerRequest, type RequestKind } from '../../lib/pnl/actions';
 import { formatK, monthShort } from '../../lib/pnl/format';
 import { ROLE_NAMES } from '../../lib/pnl/reference';
@@ -16,12 +16,11 @@ const useStyles = makeStyles({
   line: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' },
 });
 export const statusTone = (s: ApprovalStatus | 'Waiting' | 'Draft'): Tone => (s === 'Approved' ? 'good' : s === 'Rejected' ? 'bad' : s === 'Draft' ? 'neutral' : 'warn');
-const DONE: Record<RequestKind, string> = { workingCapital: 'Approved. The working capital is added.', revisions: 'Approved. The budget is revised.', staff: 'Approved. The extra staff are in the forecast.' };
+const DONE: Record<RequestKind, string> = { workingCapital: 'Approved. The working capital is added.', revisions: 'Approved. The budget is revised.' };
 
 const EMPTY: Record<RequestKind, { icon: LucideIcon; text: string }> = {
   workingCapital: { icon: Wallet, text: 'Requests for more working capital appear here.' },
   revisions: { icon: FilePenLine, text: 'Requests to revise the budget appear here.' },
-  staff: { icon: Users, text: 'Requests for extra staff appear here.' },
 };
 
 /** Requests of one kind, with their approval route. Whoever is next can answer here. `compact` is a short list for a popover. */
@@ -41,8 +40,8 @@ export function RequestTable({ kind, subJobIds, compact }: { kind: RequestKind; 
     const left = r.steps.filter((q) => q.status === 'Pending');
     const now = r.status === 'Pending' ? left[0] : undefined;
     return {
-      name: 'headcount' in r ? `${r.headcount} × ${r.role} from ${monthShort(r.fromMonth)}` : 'fromMonth' in r ? `Budget revision from ${monthShort(r.fromMonth)}` : 'Extra working capital',
-      amount: formatK('headcount' in r ? r.headcount * r.costPerHead : r.amount),
+      name: 'fromMonth' in r ? `Budget revision from ${monthShort(r.fromMonth)}` : 'Extra working capital',
+      amount: formatK(r.amount),
       route: <Route stops={r.steps.map((q) => ({ name: ROLE_NAMES[q.role], state: q.status === 'Approved' ? 'done' : q.status === 'Rejected' ? 'no' : q === now ? 'now' : undefined }))} />,
       buttons: now?.role === role && (
         <span className={x.actions}>
@@ -67,7 +66,7 @@ export function RequestTable({ kind, subJobIds, compact }: { kind: RequestKind; 
   return (
     <div className={s.scroll}>
       <table className={s.table}>
-        <thead><tr><th>Request</th><th>Sub-job</th><th className="n">{kind === 'staff' ? 'Cost a month' : 'Amount'}</th><th>Margin effect</th><th>Approval</th><th>Status</th><th aria-label="Answer" /></tr></thead>
+        <thead><tr><th>Request</th><th>Sub-job</th><th className="n">Amount</th><th>Margin effect</th><th>Approval</th><th>Status</th><th aria-label="Answer" /></tr></thead>
         <tbody>
           {rows.map((r) => {
             const { name, amount, route, buttons } = partsOf(r);

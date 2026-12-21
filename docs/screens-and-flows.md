@@ -31,8 +31,11 @@ Header: contract number, client, status, stage bar (Create → Sub-jobs and budg
   - **Full year view** (opens first): Cash by month (invoice plan, collected, expenses incurred, net cash, carried over, working capital added, cash at month end, working capital required), then the cash chart. Collected can be typed for the months left.
   - **Month view**: one card per month with its cash at month end, then the month against budget and its working capital.
   - Revenue gap of the last posted month.
-- **Manpower**: roles, headcount, extra staff requests.
+- **Manpower**: roles and headcount, budget against deployed.
 - **Dashboard**: the six charts for this contract.
+
+## Pain point guide
+The light bulb in the top bar opens a short tour for demos: the five pain points from the team call of 21 December 2026. Each step opens the right tab, puts a ring around the place that answers it and says why.
 
 ## Editing the forecast
 - Forecast months only. Actual months are read only.
@@ -45,7 +48,6 @@ Header: contract number, client, status, stage bar (Create → Sub-jobs and budg
 |---|---|
 | Budget | HOD sends → Commercial team (→ Head of Finance if no signed bid) |
 | Budget revision | HOD → Commercial team (→ Head of Finance if above the 3% limit) |
-| Extra staff | HOD → Head of Operations (to confirm) |
 
 ## Monthly cycle
 1. Finance team posts actuals for the month (from D365, WMS, HCM).

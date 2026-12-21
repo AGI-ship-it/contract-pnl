@@ -24,7 +24,7 @@ export function Approvals({ onOpen }: { onOpen: OpenContract }) {
   const noBid = role.startsWith('hod') ? [] : data.contracts.filter((c) => c.status === 'Waiting' && versionOf(data, c.id)?.financeApproval);
   const gaps = data.gaps.filter((g) => g.asked && jobs.some((j) => j.contractId === g.contractId));
 
-  const requests = (title: string, kind: RequestKind, tab: 'pnl' | 'manpower') => {
+  const requests = (title: string, kind: RequestKind, tab: 'pnl') => {
     const groups = data.contracts.map((c) => ({ c, ids: jobs.filter((j) => j.contractId === c.id).map((j) => j.id) })).filter(({ ids }) => data[kind].some((r) => ids.includes(r.subJobId)));
     return (
       <Card title={title}>
@@ -74,7 +74,6 @@ export function Approvals({ onOpen }: { onOpen: OpenContract }) {
           {gaps.length === 0 ? <EmptyState size="sm" tone="good" icon={CircleCheck} title="Nothing to explain" />
             : gaps.map((g) => <p key={`${g.contractId}${g.month}`} className={s.text}><Link onClick={() => onOpen(g.contractId, { tab: 'billing' })}>{g.contractId} {data.contracts.find((c) => c.id === g.contractId)?.name}</Link>: explain the revenue gap in {monthLong(g.month)}</p>)}
         </Card>
-        {requests('Extra staff', 'staff', 'manpower')}
       </div>
     </>
   );

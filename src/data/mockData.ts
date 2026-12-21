@@ -87,7 +87,7 @@ export function createMockData(seeds: Seed[] = SEEDS, bids: WonBid[] = WON_BIDS)
       id: 'REV-0001', subJobId: 'TFM-27-0012-02', amount: 520, fromMonth: '2027-03-01', reason: 'Chiller parts above budget', effect: 'Above the Commercial limit', status: 'Pending',
       steps: [{ role: 'commercial', status: 'Approved' }, { role: 'headFinance', status: 'Pending' }],
     }],
-    workingCapital: [], staff: [],
+    workingCapital: [],
     wonBids: structuredClone(bids),
     gaps: [], changes: [], alertStatus: {},
     log: seeds.flatMap((s) => s.log.map(([timestamp, actor, summary, type], i) => ({ id: `${s.contract.id}-log-${i}`, recordId: s.contract.id, type, actor, timestamp, summary }))),

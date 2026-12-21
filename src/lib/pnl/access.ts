@@ -52,7 +52,7 @@ export function allAlerts(data: PnlData, role: RoleKey): OpenAlert[] {
 }
 export const openAlerts = (data: PnlData, role: RoleKey) => allAlerts(data, role).filter((a) => a.status !== 'Closed');
 
-export interface WaitingItem { key: string; contract: Contract; kind: 'budget' | 'revision' | 'workingCapital' | 'staff' | 'gap'; text: string }
+export interface WaitingItem { key: string; contract: Contract; kind: 'budget' | 'revision' | 'workingCapital' | 'gap'; text: string }
 
 /** Approvals that stop at this role right now. */
 export function waitingFor(data: PnlData, role: RoleKey): WaitingItem[] {
@@ -66,7 +66,6 @@ export function waitingFor(data: PnlData, role: RoleKey): WaitingItem[] {
       ...data.subJobs.filter((j) => mine(j.id) && j.approval === 'Waiting' && j.hod === role).map((j) => item('budget', j.id, `Accept budget and margin: ${j.id}`)),
       ...(role === 'headFinance' && contract.status === 'Waiting' && financeTurn(data, contract.id) ? noBid : []).map((v) => item('budget', v.id, `Approve a budget with no signed bid: ${contract.id}`)),
       ...data.workingCapital.filter((r) => mine(r.subJobId) && isNext(r)).map((r) => item('workingCapital', r.id, `Working capital ${formatK(r.amount)}`)),
-      ...data.staff.filter((r) => mine(r.subJobId) && isNext(r)).map((r) => item('staff', r.id, `Extra staff ${formatK(r.headcount * r.costPerHead)}`)),
       ...data.revisions.filter((r) => mine(r.subJobId) && isNext(r)).map((r) => item('revision', r.id, `Budget revision ${formatK(r.amount)}`)),
       ...(data.subJobs.some((j) => mine(j.id) && j.hod === role) ? data.gaps : []).filter((g) => g.contractId === contract.id && g.asked)
         .map((g) => item('gap', `${contract.id}|${g.month}`, `Explain the revenue gap in ${monthLong(g.month)}`)),

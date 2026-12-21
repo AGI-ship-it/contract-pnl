@@ -8,6 +8,7 @@ import { Dashboard } from './components/dashboard/Dashboard';
 import { Alerts } from './components/pages/Alerts';
 import { Approvals } from './components/pages/Approvals';
 import { DataSources } from './components/pages/DataSources';
+import { PainPoints } from './components/shell/PainPoints';
 import { RoleSwitcher } from './components/shell/RoleSwitcher';
 import { Sidebar, type NavLink, type NavSection } from './components/shell/Sidebar';
 import { TopBar, type SearchHit } from './components/shell/TopBar';
@@ -15,7 +16,7 @@ import { DarkMode, chartVars } from './design/chart';
 import { ds } from './design/colors';
 import { secondaryButtonHooks } from './design/secondaryButton';
 import { darkTheme, lightTheme } from './design/theme';
-import { openAlerts, visibleContracts, visibleSubJobs, waitingFor } from './lib/pnl/access';
+import { isActive, openAlerts, visibleContracts, visibleSubJobs, waitingFor } from './lib/pnl/access';
 import { ROLE_NAMES } from './lib/pnl/reference';
 import { TOASTER_ID, useNotify } from './lib/toast';
 import { PnlProvider } from './state/PnlProvider';
@@ -44,6 +45,8 @@ function Shell({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: () =
   const [recent, setRecent] = useState<string[]>([]);
   const [navOpen, setNavOpen] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
+  // The contract the pain point tour uses as its example
+  const [tourId, setTourId] = useState<string | null>(null);
 
   const contracts = useMemo(() => visibleContracts(data, role), [data, role]);
   const open = useCallback<OpenContract>((id, to) => {
@@ -82,11 +85,18 @@ function Shell({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: () =
     ].slice(0, 8);
   }, [data, role, contracts, open]);
 
+  /** One that needs working capital explains the cash best */
+  const startTour = () => {
+    const id = openAlerts(data, role).find((a) => a.kind === 'workingCapital')?.contract.id ?? contracts.find(isActive)?.id;
+    if (id) setTourId(id);
+    else notify('No contract in delivery', 'Sign in as the commercial team to see the tour.', { intent: 'info' });
+  };
+
   const opened = contracts.find((c) => c.id === openId);
   return (
     <>
       <TopBar
-        isNarrow={false} isDark={isDark} onToggleTheme={onToggleTheme} onOpenNav={() => setNavOpen(true)} onReset={() => setResetOpen(true)}
+        isNarrow={false} isDark={isDark} onToggleTheme={onToggleTheme} onOpenNav={() => setNavOpen(true)} onReset={() => setResetOpen(true)} onSolves={startTour}
         search={search} notifications={[]} onOpenRecord={open} onHome={() => go('dashboard')}
         user={{ name: ROLE_NAMES[role], title: 'Al Ghurair FM' }}
         tools={<RoleSwitcher role={role} onChange={(r) => { setRole(r); notify(`Signed in as ${ROLE_NAMES[r]}`, undefined, { intent: 'info' }); }} />}
@@ -127,11 +137,12 @@ function Shell({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: () =
             <DialogContent>This clears every change you made and restores the sample contracts and won bids.</DialogContent>
             <DialogActions>
               <Button onClick={() => setResetOpen(false)}>Cancel</Button>
-              <Button appearance="primary" onClick={() => { reset(); setRecent([]); go('dashboard'); setResetOpen(false); notify('Demo data reset'); }}>Reset</Button>
+              <Button appearance="primary" onClick={() => { reset(); setRecent([]); setTourId(null); go('dashboard'); setResetOpen(false); notify('Demo data reset'); }}>Reset</Button>
             </DialogActions>
           </DialogBody>
         </DialogSurface>
       </Dialog>
+      {tourId && <PainPoints onShow={(tab) => { setPage('contracts'); open(tourId, { tab }); }} onClose={() => setTourId(null)} />}
       <Toaster toasterId={TOASTER_ID} limit={3} />
     </>
   );

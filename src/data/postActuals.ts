@@ -1,6 +1,6 @@
 /** Sample actuals, as D365, WMS and HCM would send them. Made up for the prototype: the real tool reads them. */
 import { forecastValue, openBook } from '../lib/pnl/calc.ts';
-import { monthAt, monthIndex, round1, sum } from '../lib/pnl/format.ts';
+import { monthAt, round1, sum } from '../lib/pnl/format.ts';
 import { COST_KEYS } from '../lib/pnl/reference.ts';
 import type { CostLineKey, DeployedHeadcount, MonthlyActual, PnlData } from '../types/pnl.ts';
 
@@ -44,15 +44,13 @@ export function postNextMonth(data: PnlData, contractId: string, follow = false)
   b.subJobs.forEach((job, j) => {
     const subJobId = job.id;
     const roles = data.manpower.filter((r) => r.subJobId === subJobId);
-    const extra = data.staff.filter((r) => r.subJobId === subJobId && r.status === 'Approved' && m >= monthIndex(b.contract, r.fromMonth));
-    const deployed = roles.map((r) => Math.round(r.headcount + (HEAD_DRIFT[`${subJobId}|${r.role}`] ?? 0) * (m + 1) + sum(extra.filter((x) => x.role === r.role).map((x) => x.headcount))));
+    const deployed = roles.map((r) => Math.round(r.headcount + (HEAD_DRIFT[`${subJobId}|${r.role}`] ?? 0) * (m + 1)));
     roles.forEach((r, k) => headcounts.push({ subJobId, month, role: r.role, headcount: deployed[k] }));
 
     COST_KEYS.forEach((line, i) => {
       const wiggle = 1 + (((m * 7 + i * 3 + j * 5) % 5) - 2) * 0.012;
       const amount = line === 'sal'
         ? sum(roles.map((r, k) => deployed[k] * r.costPerHead * PAY_RUN))
-          + sum(extra.filter((x) => !roles.some((r) => r.role === x.role)).map((x) => x.headcount * x.costPerHead))
         : b.budget(subJobId, line) * (onPlan ?? COST_RUN[j % 3][line] ?? 1) * wiggle;
       actuals.push({ subJobId, month, line, amount: planned(subJobId, line) ?? round1(amount), source: line === 'sal' ? 'HCM' : 'D365' });
     });

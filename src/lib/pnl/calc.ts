@@ -26,8 +26,6 @@ export interface Book {
   manual: (subJobId: string, line: LineKey, m: number) => number | undefined;
   /** Collection typed by a user, if any */
   collection: (subJobId: string, m: number) => number | undefined;
-  /** Cost a month of the approved extra staff in month `m` */
-  extraStaff: (subJobId: string, m: number) => number;
   revisions: { subJobId: string; amount: number; from: number }[];
   /** Base amount plus approved requests */
   approvedWorkingCapital: number;
@@ -54,7 +52,6 @@ export function openBook(data: PnlData, contractId: string): Book {
   const manual = index(data.forecast);
   // Data saved before collections existed has none
   const collections = new Map((data.collections ?? []).filter((r) => ids.has(r.subJobId)).map((r) => [at(r.subJobId, 'col', monthIndex(contract, r.month)), r.amount]));
-  const staff = data.staff.filter((r) => ids.has(r.subJobId) && r.status === 'Approved');
 
   return {
     contract, subJobs, n, posted: contract.monthsPosted,
@@ -62,7 +59,6 @@ export function openBook(data: PnlData, contractId: string): Book {
     actual: (j, l, m) => actuals.get(at(j, l, m)) ?? 0,
     manual: (j, l, m) => manual.get(at(j, l, m)),
     collection: (j, m) => collections.get(at(j, 'col', m)),
-    extraStaff: (j, m) => sum(staff.filter((r) => r.subJobId === j && m >= monthIndex(contract, r.fromMonth)).map((r) => r.headcount * r.costPerHead)),
     revisions: data.revisions.filter((r) => ids.has(r.subJobId) && r.status === 'Approved')
       .map((r) => ({ subJobId: r.subJobId, amount: r.amount, from: monthIndex(contract, r.fromMonth) })),
     approvedWorkingCapital: contract.approvedWorkingCapital
@@ -82,14 +78,11 @@ export function runRate(b: Book, subJobId: string, line: LineKey): number {
   return sum(months(b.posted).map((m) => b.actual(subJobId, line, m))) / b.posted;
 }
 
-/** Forecast for a month not yet posted: the typed value, else the run rate (plus approved extra staff, for salaries). */
+/** Forecast for a month not yet posted: the typed value, else the run rate. */
 export function forecastValue(b: Book, subJobId: string, line: LineKey, m: number): number {
   const typed = b.manual(subJobId, line, m);
   if (typed !== undefined) return typed;
-  let v = runRate(b, subJobId, line);
-  // Staff already working in the last posted month are part of the run rate
-  if (line === 'sal') v += b.extraStaff(subJobId, m) - (b.posted ? b.extraStaff(subJobId, b.posted - 1) : 0);
-  return round1(v);
+  return round1(runRate(b, subJobId, line));
 }
 
 /** The one number for a month and line: posted actual, else forecast. */

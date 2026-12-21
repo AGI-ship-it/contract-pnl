@@ -101,11 +101,10 @@ test('approved requests, then every remaining month posted', () => {
   const ok = { status: 'Approved' as const, steps: [] };
   d = {
     ...d,
-    staff: [{ ...ok, id: 'S1', subJobId: 'TFM-27-0012-02', role: 'Technicians', headcount: 5, costPerHead: 3.5, fromMonth: '2027-05-01' }, { ...ok, id: 'S2', subJobId: 'TFM-27-0012-01', role: 'Painter', headcount: 2, costPerHead: 2.5, fromMonth: '2027-03-01' }],
     workingCapital: [{ ...ok, id: 'W1', subJobId: 'TFM-27-0012-01', amount: 150 }],
     revisions: d.revisions.map((r) => ({ ...r, status: 'Approved' as const })),
   };
-  ref.run(0, "C.staff.push({job:1,role:'Technicians',n:5,ctc:3.5,from:4,st:'Approved'},{job:0,role:'Painter',n:2,ctc:2.5,from:2,st:'Approved'}); C.wcr.push({amt:150,st:'Approved'}); C.rev[0].st = 'Approved';");
+  ref.run(0, "C.wcr.push({amt:150,st:'Approved'}); C.rev[0].st = 'Approved';");
   d = setMonth(d, HARBOUR, 'all', 'camp', 2, 70, 'commercial');
   ref.run(0, "setMonth('all', 'camp', 2, 70)");
   matches(d, ref, 'approved');

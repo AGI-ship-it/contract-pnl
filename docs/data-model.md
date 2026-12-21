@@ -113,17 +113,7 @@ Only for months not yet posted. A missing row means "use the run rate".
 | Reason | Text |
 | Status | Choice: Pending, Approved, Rejected |
 
-## Extra staff request — `agfs_staffrequest`
-| Column | Type |
-|---|---|
-| Sub-job | Lookup |
-| Role | Text |
-| Number of staff | Whole number |
-| Cost per head a month | Currency |
-| From month | Date |
-| Status | Choice |
-
 ## Relationships
 Contract 1—N Sub-job, Budget version, Working capital request.
-Sub-job 1—N Budget line, Role, Actual, Forecast line, Revision request, Staff request.
+Sub-job 1—N Budget line, Role, Actual, Forecast line, Revision request.
 Contract N—1 Opportunity (won bid), Account (client).

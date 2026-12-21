@@ -1,5 +1,5 @@
 import { Dropdown, Link, Option, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, ToolbarButton, ToolbarDivider, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { BellRing, ChartColumn, ChevronDown, ChevronRight, CircleCheck, ClipboardCheck, HardHat, Plus, ReceiptText, TrendingDown, Wallet } from 'lucide-react';
+import { BellRing, ChartColumn, ChevronDown, ChevronRight, CircleCheck, ClipboardCheck, Plus, ReceiptText, TrendingDown, Wallet } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { isHod, openAlerts, viewName, visibleContracts, isActive, waitingFor, type WaitingItem } from '../../lib/pnl/access';
 import { METRICS, dashboardTiles, marginByContract, trend, type Metric } from '../../lib/pnl/dashboard';
@@ -64,8 +64,8 @@ const SOURCES: [string, string][] = [
   ['Forecast for coming months', 'Entered by the HOD in this tool'],
 ];
 
-const WAIT_ICON: Record<WaitingItem['kind'], ReactElement> = { budget: <ClipboardCheck />, revision: <ClipboardCheck />, workingCapital: <Wallet />, staff: <HardHat />, gap: <ReceiptText /> };
-const WAIT_TAB: Partial<Record<WaitingItem['kind'], DeliveryTab>> = { revision: 'pnl', workingCapital: 'billing', staff: 'manpower', gap: 'billing' };
+const WAIT_ICON: Record<WaitingItem['kind'], ReactElement> = { budget: <ClipboardCheck />, revision: <ClipboardCheck />, workingCapital: <Wallet />, gap: <ReceiptText /> };
+const WAIT_TAB: Partial<Record<WaitingItem['kind'], DeliveryTab>> = { revision: 'pnl', workingCapital: 'billing', gap: 'billing' };
 
 export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () => void }) {
   const s = useStyles();

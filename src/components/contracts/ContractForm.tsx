@@ -229,7 +229,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
           </section>
         ) : main}
       </div>
-      {logOpen && <LogActivityDialog contract={c} view={isHod(role) ? view : undefined} onClose={() => setLogOpen(false)} />}
+      {logOpen && <LogActivityDialog contract={c} onClose={() => setLogOpen(false)} />}
       {deleting && (
         <Modal title="Delete this contract?" onClose={() => setDeleting(false)} actions={<Button appearance="primary" onClick={() => { onBack(); setPinned(c.id, false); update((d) => deleteContract(d, c.id)); notify('Contract deleted', `${c.id} ${c.name}`); }}>Delete</Button>}>
           <span>{c.id} {c.name}, its sub-jobs and its budget are removed. You cannot undo this.</span>
@@ -263,7 +263,7 @@ function Facts({ contract: c, view }: { contract: Contract; view: View }) {
   const state = marginState(data, c.id, view);
   const tone = state === 'bad' ? s.factBad : state === 'warn' ? s.factWarn : undefined;
   const mine = new Set(jobs.filter((j) => !isHod(role) || j.hod === role).map((j) => j.id));
-  const open = [...data.revisions, ...data.workingCapital, ...data.staff].filter((r) => mine.has(r.subJobId) && r.status === 'Pending').length;
+  const open = [...data.revisions, ...data.workingCapital].filter((r) => mine.has(r.subJobId) && r.status === 'Pending').length;
   return (
     <FactsIcon rows={[
       ['Forecast margin', `${formatPercent(pnl.forecastPct)}, target ${formatPercent(pnl.targetPct)}`, tone], ['Behind budget', behind ? formatK(-pnl.gapAtEnd) : 'None', tone],

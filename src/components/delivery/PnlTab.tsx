@@ -16,7 +16,7 @@ import { InfoTip } from '../pnl/InfoTip';
 import { KeyFigures } from '../pnl/KeyFigures';
 import { NumberField } from '../pnl/NumberField';
 import { RequestTable } from '../pnl/RequestTable';
-import { Diff, Route, cx, signedK, useParts } from '../pnl/parts';
+import { Diff, Notice, Route, cx, signedK, useParts } from '../pnl/parts';
 import { Chip, Toggle } from '../ui';
 import { AdjustPanel } from './AdjustPanel';
 import type { TabProps } from './Delivery';
@@ -28,6 +28,8 @@ const useStyles = makeStyles({
   // Figures sit under their left aligned headings
   left: { '& .n': { textAlign: 'left', whiteSpace: 'nowrap' }, '& .n input': { textAlign: 'left' }, '& .sep': { paddingLeft: '18px' } },
   tipHead: { display: 'inline-flex', alignItems: 'center', gap: '2px', '& > button': { margin: '-4px 0' } },
+  capital: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', '& small': { display: 'block', fontSize: '12px', lineHeight: '17px', color: tokens.colorNeutralForeground2 } },
+  capitalValue: { fontSize: '15px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: tokens.colorStatusDangerForeground1 },
   // How to change a cost, drawn like the cost fields themselves
   hint: { display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: tokens.colorNeutralForeground2, '& > span': { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
   demo: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '3px', height: '22px', minWidth: '40px', padding: '0 7px', boxSizing: 'border-box', borderRadius: '6px', border: `1px solid ${tokens.colorBrandStroke2Contrast}`, backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground2, fontWeight: tokens.fontWeightSemibold },
@@ -156,7 +158,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
         <div className={t.stack}>
           <MarginCard p={p} state={state} />
           <Calc title={`Margin up to ${monthShort(at(month))}`} rows={[['Accumulated budget', p.accMarginBudget[month]], [`Accumulated ${isActual ? 'actual' : 'actual and forecast'}`, p.accMargin[month]]]} total={['Against budget', p.accMargin[month] - p.accMarginBudget[month]]} />
-          <Calc title={`Cash in ${monthShort(at(month))}`} rows={[[isActual ? 'Collected' : 'Expected collection', p.collected[month]], [isActual ? 'Actual expenses incurred' : 'Expected expenses', p.totalCost[month]]]} total={['Net cash this month', p.netCash[month]]} after={['Working capital required', p.capitalRequired[month]]} />
+          <Calc title={`Cash in ${monthShort(at(month))}`} rows={[[isActual ? 'Collected' : 'Expected collection', p.collected[month]], [isActual ? 'Actual expenses incurred' : 'Expected expenses', p.totalCost[month]]]} total={['Net cash this month', p.netCash[month]]} capital={{ amount: p.capitalRequired[month] }} />
         </div>
       </div>
     </>
@@ -185,7 +187,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
       <div className={t.stack}>
         <MarginCard p={p} state={state} />
         <Calc title="Margin over the contract" rows={[['Budgeted margin', p.accMarginBudget[n - 1]], ['Forecast margin', p.accMargin[n - 1]]]} total={['Against budget', p.gapAtEnd]} />
-        <Calc title="Cash over the contract" note="Plan it by month in the Billing and cash tab." rows={[['Collected', sum(p.collected)], ['Expenses incurred', p.sums.cost]]} total={['Net cash at the end', p.accCash[n - 1]]} after={[`Working capital required${need > 0.5 ? ` (${monthShort(at(p.lowestCashAt))})` : ''}`, need]} />
+        <Calc title="Cash over the contract" note="Plan it by month in the Billing and cash tab." rows={[['Collected', sum(p.collected)], ['Expenses incurred', p.sums.cost]]} total={['Net cash at the end', p.accCash[n - 1]]} capital={{ amount: need, when: `Lowest cash in ${monthShort(at(p.lowestCashAt))}` }} />
       </div>
     </div>
   );
@@ -275,16 +277,21 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   );
 }
 
-function Calc({ title, rows, total, after, note }: { title: string; rows: [string, number, signed?: boolean][]; total?: [string, number]; after?: [string, number]; note?: string }) {
+function Calc({ title, rows, total, capital, note }: { title: string; rows: [string, number, signed?: boolean][]; total?: [string, number]; /** Working capital required: a red strip when there is any */ capital?: { amount: number; when?: string }; note?: string }) {
   const t = useParts();
+  const s = useStyles();
+  const short = !!capital && capital.amount > 0.05;
   return (
     <section className={t.box} aria-label={title}>
       <h3 className={t.title}>{title}</h3>
       <table className={t.table}><tbody>
         {rows.map(([name, v, signed]) => <tr key={name}><td>{name}</td><td className={cx('n', signed && v < -0.05 && 'bad')}>{formatExact(v)}</td></tr>)}
         {total && <tr className="tot"><td>{total[0]}</td><td className={cx('n', total[1] < -0.5 ? 'bad' : 'good')}>{formatExact(total[1])}</td></tr>}
-        {after && <tr className={cx(!total && 'tot')}><td>{after[0]}</td><td className="n">{formatExact(after[1])}</td></tr>}
+        {capital && !short && <tr><td>Working capital required</td><td className="n">{formatExact(0)}</td></tr>}
       </tbody></table>
+      {capital && short && (
+        <Notice tone="bad"><span className={s.capital}><span><b>Working capital required</b>{capital.when && <small>{capital.when}</small>}</span><b className={s.capitalValue}>{formatExact(capital.amount)}</b></span></Notice>
+      )}
       {note && <p className={t.muted}>{note}</p>}
     </section>
   );

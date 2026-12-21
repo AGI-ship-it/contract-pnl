@@ -9,5 +9,5 @@
 7. Who posts the monthly actuals?
 8. Actual manpower cost: from the general ledger or from HCM?
 9. Levers / saving suggestions: in or out? (Out for now.)
-10. Approval paths for working capital and extra staff.
+10. Approval path for working capital.
 11. What data can go into the dev environment.

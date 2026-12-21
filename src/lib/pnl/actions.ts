@@ -9,7 +9,7 @@ import type {
 } from '../../types/pnl.ts';
 import { computePnl, openBook, revisionRoute, runRate, type View } from './calc.ts';
 import { adjustForecast, canCut, resetForecast, type Adjustment } from './forecast.ts';
-import { formatK, formatNumber, formatPercent, monthAt, monthLong, monthShort, round1, sum } from './format.ts';
+import { formatK, formatNumber, monthAt, monthLong, monthShort, round1, sum } from './format.ts';
 import { COST_LINES, OTHER_COST_LINES, ROLE_NAMES, SERVICES, SOURCE_NAMES } from './reference.ts';
 import { approvalOrder, financeTurn, jobsOf, versionOf } from './stages.ts';
 
@@ -80,7 +80,7 @@ export function deleteContract(data: PnlData, id: string): PnlData {
   return {
     ...data, contracts: data.contracts.filter((c) => c.id !== id), subJobs: mine(data.subJobs), budgetVersions: mine(data.budgetVersions),
     budgetLines: keep(data.budgetLines), manpower: keep(data.manpower), actuals: keep(data.actuals), headcounts: keep(data.headcounts), forecast: keep(data.forecast), collections: keep(data.collections),
-    revisions: keep(data.revisions), workingCapital: keep(data.workingCapital), staff: keep(data.staff), gaps: mine(data.gaps), changes: mine(data.changes),
+    revisions: keep(data.revisions), workingCapital: keep(data.workingCapital), gaps: mine(data.gaps), changes: mine(data.changes),
     log: data.log.filter((a) => a.recordId !== id),
   };
 }
@@ -340,7 +340,6 @@ export function explainGap(data: PnlData, id: string, month: string, patch: Part
 const steps = (...roles: RoleKey[]) => roles.map((role) => ({ role, status: 'Pending' as ApprovalStatus }));
 /** To confirm with the business */
 export const WORKING_CAPITAL_ROUTE: RoleKey[] = ['headOps', 'headFinance'];
-export const STAFF_ROUTE: RoleKey[] = ['headOps'];
 
 export function requestRevision(data: PnlData, contractId: string, subJobId: string, by: RoleKey): PnlData {
   const b = openBook(data, contractId);
@@ -357,23 +356,7 @@ export function requestWorkingCapital(data: PnlData, contractId: string, subJobI
   return logEvent({ ...data, workingCapital: [...data.workingCapital, row] }, contractId, by, 'Request', `Extra working capital requested: ${formatK(amount)}`);
 }
 
-export interface StaffAsk { subJobId: string; role: string; headcount: number; costPerHead: number; from: number }
-const staffRow = (c: Contract, { from, ...a }: StaffAsk) => ({ ...a, fromMonth: monthAt(c, from) });
-/** The sub-job's margin before and after the extra staff. */
-export function staffEffect(data: PnlData, contractId: string, ask: StaffAsk) {
-  const c = contractOf(data, contractId);
-  const before = computePnl(openBook(data, contractId), ask.subJobId);
-  const after = computePnl(openBook({ ...data, staff: [...data.staff, { id: 'preview', status: 'Approved', steps: [], ...staffRow(c, ask) }] }, contractId), ask.subJobId);
-  return { before, after, text: `Margin ${formatPercent(before.forecastPct)} → ${formatPercent(after.forecastPct)}` };
-}
-export function requestStaff(data: PnlData, contractId: string, ask: StaffAsk, by: RoleKey): PnlData {
-  const c = contractOf(data, contractId);
-  const effect = staffEffect(data, contractId, ask).text;
-  const row = { id: newId('STF'), ...staffRow(c, ask), effect, status: 'Pending' as const, steps: steps(...STAFF_ROUTE) };
-  return logEvent({ ...data, staff: [...data.staff, row] }, contractId, by, 'Request', `Extra staff requested: ${ask.headcount} × ${ask.role} from ${monthShort(row.fromMonth)}. ${effect}`);
-}
-
-export type RequestKind = 'revisions' | 'workingCapital' | 'staff';
+export type RequestKind = 'revisions' | 'workingCapital';
 /** Approve or reject the step a request is waiting at. */
 export function answerRequest(data: PnlData, kind: RequestKind, requestId: string, answer: 'Approved' | 'Rejected', by: RoleKey): PnlData {
   let text = '';
@@ -382,11 +365,11 @@ export function answerRequest(data: PnlData, kind: RequestKind, requestId: strin
     const at = r.steps.findIndex((x) => x.status === 'Pending');
     if (r.id !== requestId || r.status !== 'Pending' || r.steps[at]?.role !== by) return r;
     subJobId = r.subJobId;
-    text = 'headcount' in r ? `Staff request ${r.headcount} × ${r.role}` : `${kind === 'revisions' ? 'Budget revision' : 'Working capital'} ${formatK(r.amount)}`;
+    text = `${kind === 'revisions' ? 'Budget revision' : 'Working capital'} ${formatK(r.amount)}`;
     const next = r.steps.map((x, i) => (i === at ? { ...x, status: answer as ApprovalStatus } : x));
     return { ...r, steps: next, status: answer === 'Rejected' ? 'Rejected' : next.every((x) => x.status === 'Approved') ? 'Approved' : 'Pending' };
   });
-  const next: PnlData = kind === 'revisions' ? { ...data, revisions: answered(data.revisions) } : kind === 'staff' ? { ...data, staff: answered(data.staff) } : { ...data, workingCapital: answered(data.workingCapital) };
+  const next: PnlData = kind === 'revisions' ? { ...data, revisions: answered(data.revisions) } : { ...data, workingCapital: answered(data.workingCapital) };
   const job = data.subJobs.find((j) => j.id === subJobId);
   return job ? logEvent(next, job.contractId, by, answer, `${text} ${answer.toLowerCase()} by ${ROLE_NAMES[by]}`) : data;
 }

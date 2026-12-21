@@ -18,7 +18,7 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { BellOff, SearchX, Bell, CircleHelp, FileSpreadsheet, FolderOpen, Grip, Mail, Menu as MenuIcon, MessagesSquare, Moon, RotateCcw, Search, Settings, Sun, Target, Users } from 'lucide-react';
+import { BellOff, SearchX, Bell, CircleHelp, FileSpreadsheet, FolderOpen, Grip, Lightbulb, Mail, Menu as MenuIcon, MessagesSquare, Moon, RotateCcw, Search, Settings, Sun, Target, Users } from 'lucide-react';
 import { EmptyState } from '../EmptyState';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { formatRelative } from '../../lib/format';
@@ -128,6 +128,8 @@ interface Props {
   onToggleTheme: () => void;
   onOpenNav: () => void;
   onReset: () => void;
+  /** Opens the tour of the pain points */
+  onSolves: () => void;
   search: (q: string) => SearchHit[];
   notifications: Activity[];
   onOpenRecord: (id: string) => void;
@@ -138,7 +140,7 @@ interface Props {
   tools?: ReactElement;
 }
 
-export function TopBar({ isNarrow, isDark, onToggleTheme, onOpenNav, onReset, search, notifications, onOpenRecord, onHome, user, tools }: Props) {
+export function TopBar({ isNarrow, isDark, onToggleTheme, onOpenNav, onReset, onSolves, search, notifications, onOpenRecord, onHome, user, tools }: Props) {
   const s = useStyles();
   const notify = useNotify();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -256,6 +258,7 @@ export function TopBar({ isNarrow, isDark, onToggleTheme, onOpenNav, onReset, se
 
       <div className={s.right}>
         {tools}
+        <Tooltip content="What this solves" relationship="label"><Button appearance="transparent" className={s.btn} icon={<Lightbulb />} onClick={onSolves} /></Tooltip>
         <Popover positioning="below-end">
           <PopoverTrigger disableButtonEnhancement>
             <span className={s.bellWrap}>

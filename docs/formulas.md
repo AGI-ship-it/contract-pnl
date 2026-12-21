@@ -18,7 +18,6 @@ For each cost line and month:
 - If `m < cl` → posted actual.
 - Else if a forecast row exists → that value.
 - Else → **run rate** = average of the posted actuals for that line.
-  - For salaries, add approved extra staff: + Σ (Number × Cost per head) for requests starting on or before `m`, minus those already in the run rate.
   - With no posted months, the run rate is the budget.
   - Example: budget 325 a month for 24 months = 7,800. January comes in at 320.5. Months left: 320.5 × 23 = 7,371.5. Full contract: 7,692, so 108 below budget (4.5 × 24).
 

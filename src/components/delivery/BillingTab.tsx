@@ -65,16 +65,19 @@ export function BillingTab({ contract: c, view, picker }: TabProps) {
       <section className={s.box} aria-label="Cash by month">
         <h3 className={s.title}>Cash by month</h3>
         <MonthTable contract={c} label="Cash by month" posted={posted} rows={[
-          { name: 'Invoice plan', values: p.invoicePlan },
-          { name: 'Collected', values: p.collected, onEdit: canEdit ? edit : undefined, changed },
-          { name: 'Expenses incurred', values: p.totalCost },
-          { name: 'Net cash this month', values: p.netCash, cls: 'tot', signed: true },
-          { name: 'Carried over from last month', values: p.balance.map((_, m) => p.balance[m - 1] ?? 0), running: true, signed: true },
-          { name: 'Working capital added', values: p.balance.map((_, m) => added(m)) },
-          { name: 'Cash at month end', values: p.balance, cls: 'tot', running: true, signed: true },
-          { name: 'Working capital required', values: p.capitalRequired, need: true },
+          { name: 'Money this month' },
+          { name: 'Invoice plan', hint: 'What we bill the client', values: p.invoicePlan },
+          { name: 'Collected', hint: 'What the client pays', values: p.collected, onEdit: canEdit ? edit : undefined, changed },
+          { name: 'Expenses incurred', sign: '−', hint: 'What we spend', values: p.totalCost },
+          { name: 'Net cash this month', sign: '=', values: p.netCash, cls: 'tot', signed: true },
+          { name: 'Cash balance' },
+          { name: 'Carried over from last month', values: p.balance.map((_, m) => p.balance[m - 1] ?? 0), running: true, signed: true, dash: true },
+          { name: 'Working capital added', sign: '+', hint: 'Covers last month’s shortage', values: p.balance.map((_, m) => added(m)), dash: true },
+          { name: 'Net cash', sign: '+', hint: 'From the sum above', values: p.netCash, running: true, signed: true },
+          { name: 'Cash at month end', sign: '=', values: p.balance, cls: 'tot', running: true, signed: true },
+          { name: 'Working capital required', hint: 'Shortage to add next month', values: p.capitalRequired, need: true, dash: true },
         ]} />
-        <p className={s.muted}>Each month is invoiced for the contract amount and collected at the end of that month. Type another amount in Collected if the client pays less, more or later. A shortage is covered with working capital in the next month.</p>
+        {canEdit && <p className={s.muted}>Client pays late or less? Type the amount in the purple cells.</p>}
       </section>
       <section className={s.box} aria-label="Cash position over the contract">
         <span className={s.row}><h3 className={s.title}>Cash position over the contract</h3><InfoTip inline label="Cash position">Collected minus expenses, added up from the first month, before any working capital is added. Below zero means the contract needs working capital.</InfoTip></span>

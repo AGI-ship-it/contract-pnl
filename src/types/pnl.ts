@@ -153,14 +153,6 @@ export interface WorkingCapitalRequest extends Request {
   amount: number;
 }
 
-export interface StaffRequest extends Request {
-  subJobId: string;
-  role: string;
-  headcount: number;
-  costPerHead: number;
-  fromMonth: Month;
-}
-
 /** How the HOD explains a month billed below the plan. Amounts cover the whole contract. */
 export interface RevenueGap {
   contractId: string;
@@ -219,7 +211,6 @@ export interface PnlData {
   collections: Collection[];
   revisions: RevisionRequest[];
   workingCapital: WorkingCapitalRequest[];
-  staff: StaffRequest[];
   wonBids: WonBid[];
   gaps: RevenueGap[];
   changes: ForecastChange[];
