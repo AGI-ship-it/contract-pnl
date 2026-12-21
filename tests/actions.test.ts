@@ -68,20 +68,39 @@ test('won bid: create, budget, HOD approval, delivery, completed', () => {
   assert.equal(nextStep(d, act.contractOf(d, id)), null);
 });
 
-test('a budget with no signed bid waits for the Head of Finance, in either order', () => {
+test('a budget goes to one HOD after the other', () => {
+  const made = act.createFromBid(createMockData(), act.freeBids(createMockData())[0], 'commercial');
+  const id = made.id;
+  let d = act.connectBid(act.toBudgetStage(made.data, id, 'commercial'), id, made.data.wonBids[1], false, 'commercial');
+  d = act.sendBudget(d, id, 'commercial');
+  const waits = (role: 'hodSoft' | 'hodMep') => waitingFor(d, role).filter((w) => w.contract.id === id).length;
+  assert.deepEqual([waits('hodSoft'), waits('hodMep')], [1, 0]);
+  assert.equal(act.answerShare(d, `${id}-02`, 'Approved', 'hodMep'), d, 'not their turn');
+  const sent = d;
+  d = act.answerShare(d, `${id}-01`, 'Approved', 'hodSoft');
+  assert.deepEqual([waits('hodSoft'), waits('hodMep')], [0, 1]);
+  d = act.answerShare(d, `${id}-02`, 'Rejected', 'hodMep', 'Too low');
+  assert.equal(status(d, id), 'Draft');
+  d = act.sendBudget(d, id, 'commercial');
+  assert.deepEqual([waits('hodSoft'), waits('hodMep')], [1, 0], 'starts again with the first');
+  d = act.answerShare(sent, `${id}-01`, 'Rejected', 'hodSoft', 'Too low');
+  assert.deepEqual([waits('hodSoft'), waits('hodMep')], [0, 0]);
+});
+
+test('a budget with no signed bid goes to the Head of Finance last', () => {
   const start = () => {
     let d = act.toBudgetStage(createMockData(), CITY, 'commercial');
     d = act.connectBudget(d, CITY, act.sampleExcelBudget(act.contractOf(d, CITY)), 'Excel upload', 'x.xlsx', 'commercial');
     return act.sendBudget(d, CITY, 'commercial');
   };
-  let d = act.answerShare(start(), `${CITY}-01`, 'Approved', 'hodMep');
+  let d = start();
+  assert.equal(waitingFor(d, 'headFinance').filter((w) => w.contract.id === CITY).length, 0);
+  assert.equal(act.answerFinance(d, CITY, 'Approved', 'headFinance'), d, 'not their turn');
+  d = act.answerShare(d, `${CITY}-01`, 'Approved', 'hodMep');
   assert.equal(status(d, CITY), 'Waiting');
   assert.ok(waitingFor(d, 'headFinance').some((w) => w.contract.id === CITY));
   assert.equal(status(act.answerFinance(d, CITY, 'Approved', 'headFinance'), CITY), 'Ready');
-  d = act.answerFinance(start(), CITY, 'Approved', 'headFinance');
-  assert.equal(status(d, CITY), 'Waiting');
-  assert.equal(status(act.answerShare(d, `${CITY}-01`, 'Approved', 'hodMep'), CITY), 'Ready');
-  d = act.answerFinance(start(), CITY, 'Rejected', 'headFinance', 'Too low');
+  d = act.answerFinance(d, CITY, 'Rejected', 'headFinance', 'Too low');
   assert.equal(status(d, CITY), 'Draft');
   d = act.answerShare(start(), `${CITY}-01`, 'Rejected', 'hodMep', 'Needs 5 more heads');
   assert.equal(d.subJobs.find((j) => j.id === `${CITY}-01`)?.rejectReason, 'Needs 5 more heads');

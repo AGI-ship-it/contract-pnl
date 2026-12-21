@@ -1,8 +1,7 @@
-import { Button, Field, Input, Textarea } from '@fluentui/react-components';
+import { Button, Field, Input } from '@fluentui/react-components';
 import { useState } from 'react';
-import { STAFF_ROUTE, WORKING_CAPITAL_ROUTE, requestStaff, requestWorkingCapital, staffEffect } from '../../lib/pnl/actions';
-import { computePnl, openBook } from '../../lib/pnl/calc';
-import { formatK, formatPercent, monthAt, monthShort, THOUSAND } from '../../lib/pnl/format';
+import { STAFF_ROUTE, requestStaff, staffEffect } from '../../lib/pnl/actions';
+import { formatK, formatPercent, monthAt, monthShort } from '../../lib/pnl/format';
 import { ROLE_NAMES } from '../../lib/pnl/reference';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
@@ -11,30 +10,6 @@ import { Modal, Notice, Pick, Route, useParts } from '../pnl/parts';
 
 interface Props { contract: Contract; subJobId: string; onClose: () => void }
 const stops = (from: RoleKey, to: RoleKey[]) => [from, ...to].map((r) => ({ name: ROLE_NAMES[r] }));
-
-export function WorkingCapitalDialog({ contract: c, subJobId, onClose }: Props) {
-  const s = useParts();
-  const { data, role, update } = usePnl();
-  const notify = useNotify();
-  const job = data.subJobs.find((j) => j.id === subJobId)!;
-  const b = openBook(data, c.id);
-  const p = computePnl(b, subJobId);
-  const [amount, setAmount] = useState(String(Math.round(Math.max(p.workingCapitalNeeded - b.approvedWorkingCapital, -p.gapAtEnd, 50))));
-  const [why, setWhy] = useState('');
-  const [tried, setTried] = useState(false);
-  const v = Number(amount.replace(/,/g, ''));
-  return (
-    <Modal title="Request extra working capital" onClose={onClose} actions={
-      <Button appearance="primary" onClick={() => { setTried(true); if (!(v > 0) || !why.trim()) return; update((d) => requestWorkingCapital(d, c.id, subJobId, v, why.trim(), role)); notify('Request sent', `To ${ROLE_NAMES[WORKING_CAPITAL_ROUTE[0]]}.`); onClose(); }}>Send request</Button>
-    }>
-      <p className={s.text}>{job.id} {job.service}. Forecast margin {formatPercent(p.forecastPct)} against target {formatPercent(p.targetPct)}.</p>
-      <Field label={`Amount (${THOUSAND})`} required validationMessage={tried && !(v > 0) ? 'Enter an amount above 0.' : undefined}><Input inputMode="decimal" value={amount} onChange={(_, d) => setAmount(d.value)} /></Field>
-      <Field label="Why savings are not possible" required validationMessage={tried && !why.trim() ? 'Add a reason.' : undefined}><Textarea rows={2} value={why} placeholder="For example: the client needs the extra cover until the contract changes" onChange={(_, d) => setWhy(d.value)} /></Field>
-      <p className={s.muted}>Margin effect: the forecast stays at {formatPercent(p.forecastPct)}. The request funds the gap; it does not change the cost.</p>
-      <span className={s.row}><Route stops={stops(job.hod, WORKING_CAPITAL_ROUTE)} /><span className={s.muted}>Route to confirm</span></span>
-    </Modal>
-  );
-}
 
 export function StaffDialog({ contract: c, subJobId, onClose }: Props) {
   const s = useParts();

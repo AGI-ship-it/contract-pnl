@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { PINNED, addMoreContracts, createSampleData } from '../data/mockData';
+import { PINNED, addMoreContracts, createSampleData, lateCollections } from '../data/mockData';
 import type { PnlData, RoleKey } from '../types/pnl';
 import { PnlContext, type PnlStore } from './pnlStore';
 
 /** Change the number when the saved shape changes: older saved data is then ignored. */
-const STORAGE_KEY = 'contract-pnl:v5';
+const STORAGE_KEY = 'contract-pnl:v6';
+/** Saved before the cash plan: the collections are added once, and open working capital requests go */
+const V5_KEY = 'contract-pnl:v5';
 /** Saved before the contract that is ready and the extra won bids: those are added to it once */
 const V4_KEY = 'contract-pnl:v4';
 /** Saved before any of the extra sample contracts: those and the pins are added to it once */
@@ -14,20 +16,27 @@ const OLDER_PINS = ['TFM-27-0012', 'SS-27-0031'];
 interface Saved { data: PnlData; role: RoleKey; pinned: string[] }
 const fresh = (): Saved => ({ data: createSampleData(), role: 'commercial', pinned: PINNED });
 
+const withCash = (data: PnlData): PnlData => ({ ...data, collections: lateCollections(data), workingCapital: data.workingCapital.filter((r) => r.status === 'Approved') });
+
 function load(): Saved {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as Saved;
+    const v5 = localStorage.getItem(V5_KEY);
+    if (v5) {
+      const saved = JSON.parse(v5) as Saved;
+      return { ...saved, data: withCash(saved.data) };
+    }
     const v4 = localStorage.getItem(V4_KEY);
     if (v4) {
       const saved = JSON.parse(v4) as Saved;
-      return { ...saved, data: addMoreContracts(saved.data) };
+      return { ...saved, data: withCash(addMoreContracts(saved.data)) };
     }
     const older = OLDER_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
     if (older) {
       const saved = JSON.parse(older) as Saved;
       // Contracts the user pinned stay pinned
-      return { ...saved, data: addMoreContracts(saved.data), pinned: [...PINNED, ...saved.pinned.filter((id) => !PINNED.includes(id) && !OLDER_PINS.includes(id))] };
+      return { ...saved, data: withCash(addMoreContracts(saved.data)), pinned: [...PINNED, ...saved.pinned.filter((id) => !PINNED.includes(id) && !OLDER_PINS.includes(id))] };
     }
   } catch { /* unreadable or blocked: start from the sample data */ }
   return fresh();

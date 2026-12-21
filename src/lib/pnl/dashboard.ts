@@ -16,7 +16,7 @@ const delivered = (data: PnlData, role: RoleKey, only?: string) => visibleContra
 
 export function dashboardTiles(data: PnlData, role: RoleKey) {
   const all = delivered(data, role);
-  const rows = all.flatMap(({ b, pnls }) => pnls.map((p) => ({ p, bill: computeBilling(b, p) })));
+  const rows = all.flatMap(({ pnls }) => pnls.map((p) => ({ p, bill: computeBilling(p) })));
   const total = (f: (r: (typeof rows)[number]) => number) => sum(rows.map(f));
   const value = total(({ p }) => p.sums.revenueBudget);
   const actualCost = total(({ p }) => sum(p.totalCost.slice(0, p.posted)));
@@ -57,11 +57,8 @@ export interface OverviewRow {
   manpowerPct: number;
   targetPct: number;
   cost: { manpower: number; sub: number; mat: number; oth: number; shared: number };
-  invoices: { collected: number; notDue: number; overdue: number; toInvoice: number };
+  invoices: { collected: number; toCollect: number };
 }
-
-/** Days after sending when an unpaid invoice counts as overdue */
-const OVERDUE_DAYS = 90;
 
 export function overviewRows(data: PnlData, role: RoleKey, compare: Compare, pick: Slicers): OverviewRow[] {
   const on = <T,>(list: T[], v: T) => !list.length || list.includes(v);
@@ -71,7 +68,7 @@ export function overviewRows(data: PnlData, role: RoleKey, compare: Compare, pic
     .map((j) => {
       const b = openBook(data, j.contractId);
       const p = computePnl(b, j.id);
-      const bill = computeBilling(b, p);
+      const bill = computeBilling(p);
       const take = (values: number[], budget: number[]) => {
         const actual = sum(values.slice(0, p.posted));
         const etc = sum(values.slice(p.posted));
@@ -83,7 +80,6 @@ export function overviewRows(data: PnlData, role: RoleKey, compare: Compare, pic
       const margin = revenue - take(p.totalCost, p.totalBudget);
       const manpower = drivers(['mp']);
       const mp = p.drivers[0];
-      const overdue = sum(bill.invoices.filter((i) => i.sent && !i.paid && (p.posted - i.sentAt) * 30 > OVERDUE_DAYS).map((i) => i.amount));
       const isDelta = compare === 'delta';
       return {
         contractId: j.contractId, service: j.service, revenue, margin, targetPct: p.targetPct,
@@ -91,7 +87,7 @@ export function overviewRows(data: PnlData, role: RoleKey, compare: Compare, pic
         marginPct: isDelta ? p.forecastPct - p.targetPct : share(margin, revenue),
         manpowerPct: isDelta ? share(sum(mp.values), p.sums.revenue) - share(sum(mp.budget), p.sums.revenueBudget) : share(manpower, revenue),
         cost: { manpower, sub: drivers(['sub']), mat: drivers(['mat']), oth: drivers(['oth']), shared: drivers(['camp', 'trn', 'dep']) },
-        invoices: { collected: bill.collectedToDate, notDue: Math.max(0, bill.receivables - overdue), overdue, toInvoice: Math.max(0, bill.wip) },
+        invoices: { collected: bill.collectedToDate, toCollect: bill.toCollect },
       };
     });
 }
@@ -110,7 +106,7 @@ export const METRICS: { key: Metric; label: string; about: string }[] = [
   { key: 'manpowerPct', label: 'Manpower as % of revenue', about: 'Manpower cost each month as a share of that month’s revenue. Lower is better.' },
   { key: 'cost', label: 'Total cost a month', about: 'All costs added up for each month.' },
   { key: 'margin', label: 'Accumulated margin', about: 'Revenue minus cost, added up month after month from the start.' },
-  { key: 'cash', label: 'Accumulated cash', about: 'Invoices sent minus cost paid, added up month after month from the start. Invoices go out the month after the work. Below zero means working capital is needed.' },
+  { key: 'cash', label: 'Accumulated cash', about: 'Collected from clients minus expenses, added up month after month from the start. Below zero means working capital is needed.' },
 ];
 
 export interface Trend { months: string[]; posted: number; values: number[]; budget: number[] | null; unit: '' | '%' }

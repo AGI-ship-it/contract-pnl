@@ -51,6 +51,8 @@ export interface SubJob {
   /** The HOD's answer on their share of the budget */
   approval: 'Draft' | 'Waiting' | 'Approved' | 'Rejected';
   rejectReason?: string;
+  /** Cost a month typed by the team. Without it the sub-job gets its share of the contract's budget. */
+  monthlyCost?: number;
 }
 
 export type CostLineKey = 'sal' | 'ot' | 'med' | 'visa' | 'sub' | 'mat' | 'oth' | 'camp' | 'trn' | 'dep';
@@ -116,6 +118,13 @@ export interface ForecastLine {
   amount: number;
   changedBy: RoleKey;
   reason?: string;
+}
+
+/** What the client pays in a month. No row means the invoice of that month is paid in full at the end of the month. */
+export interface Collection {
+  subJobId: string;
+  month: Month;
+  amount: number;
 }
 
 export interface ApprovalStep {
@@ -207,6 +216,7 @@ export interface PnlData {
   actuals: MonthlyActual[];
   headcounts: DeployedHeadcount[];
   forecast: ForecastLine[];
+  collections: Collection[];
   revisions: RevisionRequest[];
   workingCapital: WorkingCapitalRequest[];
   staff: StaffRequest[];

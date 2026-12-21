@@ -7,11 +7,12 @@ import { isHod } from '../../lib/pnl/access';
 import { editForecast, requestRevision, resetToRunRate, setOutcome, undoAdjustment } from '../../lib/pnl/actions';
 import { computeAlerts, computePnl, openBook, revisionRoute, subJobIds, type Pnl } from '../../lib/pnl/calc';
 import { cutToTarget, marginState, setMonth, setMonthsLeft, type Adjustment } from '../../lib/pnl/forecast';
-import { formatK, formatNumber, formatPercent, formatWholeK, monthAt, monthLong, monthShort, round1, sum, THOUSAND } from '../../lib/pnl/format';
+import { formatExact, formatK, formatNumber, formatPercent, formatWholeK, monthAt, monthLong, monthShort, round1, sum, THOUSAND } from '../../lib/pnl/format';
 import { COST_LINES, ROLE_NAMES } from '../../lib/pnl/reference';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import type { CostLineKey, LineKey } from '../../types/pnl';
+import { InfoTip } from '../pnl/InfoTip';
 import { KeyFigures } from '../pnl/KeyFigures';
 import { NumberField } from '../pnl/NumberField';
 import { RequestTable } from '../pnl/RequestTable';
@@ -20,26 +21,13 @@ import { Chip, Toggle } from '../ui';
 import { AdjustPanel } from './AdjustPanel';
 import type { TabProps } from './Delivery';
 import { MarginByMonth } from './MarginByMonth';
+import { MonthStrip } from './MonthStrip';
 import { MonthsGrid } from './MonthsGrid';
-import { WorkingCapitalDialog } from './requestDialogs';
 
 const useStyles = makeStyles({
   // Figures sit under their left aligned headings
   left: { '& .n': { textAlign: 'left', whiteSpace: 'nowrap' }, '& .n input': { textAlign: 'left' }, '& .sep': { paddingLeft: '18px' } },
-  strip: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(max-content, 1fr)', gap: '14px', overflowX: 'auto', padding: '11px 12px 2px 2px' },
-  chip: {
-    position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '46px', padding: '2px 10px 0', borderRadius: '10px', border: `1px dashed ${tokens.colorNeutralStroke1}`, backgroundColor: tokens.colorNeutralBackground1, color: 'inherit', font: 'inherit', fontSize: '13px', cursor: 'pointer',
-    transitionProperty: 'box-shadow, background-color', transitionDuration: '150ms',
-    ':hover': { boxShadow: tokens.shadow4 }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}` },
-  },
-  posted: { borderTopStyle: 'solid', borderRightStyle: 'solid', borderBottomStyle: 'solid', borderLeftStyle: 'solid', backgroundColor: tokens.colorNeutralBackground3 },
-  chipOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2, ':hover': { backgroundColor: tokens.colorBrandBackground2 } },
-  // The month and what its figures are: budget, forecast or actual. Its margin is in a badge that cuts into the top right corner, green or red against the budget. Posted months are grey with a solid border.
-  kind: { fontSize: '10px', lineHeight: '13px', color: tokens.colorNeutralForeground3, whiteSpace: 'nowrap' },
-  when: { fontSize: '12px', lineHeight: '16px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
-  gap: { position: 'absolute', right: '-9px', top: '-9px', display: 'inline-flex', alignItems: 'center', gap: '3px', height: '17px', padding: '0 6px', boxSizing: 'border-box', borderRadius: '999px', backgroundColor: 'var(--delta-up)', fontSize: '10px', lineHeight: '17px', fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: tokens.colorStatusSuccessForeground1 },
-  arrow: { fontSize: '7px' },
-  gapBad: { backgroundColor: 'var(--delta-down)', color: tokens.colorStatusDangerForeground1 },
+  tipHead: { display: 'inline-flex', alignItems: 'center', gap: '2px', '& > button': { margin: '-4px 0' } },
   // How to change a cost, drawn like the cost fields themselves
   hint: { display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: tokens.colorNeutralForeground2, '& > span': { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
   demo: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '3px', height: '22px', minWidth: '40px', padding: '0 7px', boxSizing: 'border-box', borderRadius: '6px', border: `1px solid ${tokens.colorBrandStroke2Contrast}`, backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground2, fontWeight: tokens.fontWeightSemibold },
@@ -72,11 +60,10 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   const b = openBook(data, c.id);
   const p = computePnl(b, view);
   const { n, posted } = p;
-  const [mode, setMode] = useState<Mode>('month');
+  const [mode, setMode] = useState<Mode>('year');
   const [month, setMonthOpen] = useState(Math.min(posted, n - 1));
   const [adjust, setAdjust] = useState<Partial<Adjustment> | null>(null);
   const historyRef = useRef<HTMLDivElement>(null);
-  const [askCapital, setAskCapital] = useState(false);
 
   const active = c.status === 'Active';
   const canEdit = active && posted < n;
@@ -101,10 +88,10 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   const exportSheet = () => {
     const rows: [string, number[]][] = [
       ['Budgeted revenue', p.revenueBudget], ['Budgeted cost', p.totalBudget], ['Budgeted margin', p.marginBudget], ['Revenue earned', p.revenue], ...COST_LINES.map((l): [string, number[]] => [l.name, p.cost[l.key]]),
-      ['Total cost', p.totalCost], ['Margin', p.margin], ['Accumulated margin', p.accMargin], ['Invoiced', p.invoiced], ['Net cash', p.netCash], ['Accumulated cash', p.accCash],
+      ['Total cost', p.totalCost], ['Margin', p.margin], ['Accumulated margin', p.accMargin], ['Invoice plan', p.invoicePlan], ['Collected', p.collected], ['Net cash', p.netCash], ['Working capital required', p.capitalRequired],
     ];
     const name = `${view === 'all' ? c.id : view} P&L.csv`;
-    exportCsv(name, rows.map(([line, v]) => ({ 'AED thousand': line, ...Object.fromEntries(span(n + 1, (m) => [m < n ? `${monthShort(at(m))} ${m < posted ? 'actual' : 'forecast'}` : `${monthShort(at(n))} after the end`, v[m] === undefined ? '' : round1(v[m])])) })));
+    exportCsv(name, rows.map(([line, v]) => ({ 'AED thousand': line, ...Object.fromEntries(span(n, (m) => [`${monthShort(at(m))} ${m < posted ? 'actual' : 'forecast'}`, round1(v[m])])) })));
     notify('Exported to Excel', name);
   };
 
@@ -118,43 +105,45 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
     line('Margin', p.margin, p.marginBudget, { cls: 'tot', up: true }),
   ];
 
+  const left = n - posted;
+  const manpower = p.drivers[0];
+  const average = sum(manpower.values.slice(0, posted)) / Math.max(1, posted);
+  const rest = sum(manpower.values.slice(posted));
+  /** How the forecast is worked out, with this contract's own manpower as the example while nobody has changed it */
+  const how = !left ? 'Every month is posted, so these are all actuals.'
+    : !posted ? 'Nothing is posted yet, so the forecast is the budget until someone changes it.'
+    : <>Each month left repeats the average of the months posted, until someone types a number.{Math.abs(average * left - rest) < 0.5 && <><br /><br />Manpower: {formatExact(average)} a month × {left} left = {formatExact(rest)}. With the {formatExact(sum(manpower.values.slice(0, posted)))} posted, the contract comes to {formatExact(sum(manpower.values))}.</>}</>;
+
   const isActual = month < posted;
   /** A month card shows the budget until someone changes the forecast of that month, and the actuals once they are posted */
   const kindOf = (m: number) => (m < posted ? 'Actual' : changed('rev', m) || COST_LINES.some((l) => changed(l.key, m)) ? 'Forecast' : 'Budget');
   const pctOf = (margin: number, revenue: number) => (revenue ? formatPercent((margin / revenue) * 100) : '–');
+  const forecastNow = pctOf(p.margin[month], p.revenue[month]);
+  const monthGap = p.margin[month] - p.marginBudget[month];
   const monthView = (
     <>
-      <div className={s.strip} role="tablist" aria-label="Months">
-        {span(n, (m) => {
-          const kind = kindOf(m);
-          const forecast = pctOf(p.margin[m], p.revenue[m]);
-          const budget = pctOf(p.marginBudget[m], p.revenueBudget[m]);
-          const g = kind === 'Budget' ? 0 : p.margin[m] - p.marginBudget[m];
-          const bad = g < -0.5;
-          const pct = kind === 'Budget' ? budget : forecast;
-          // The run rate can already differ from the budget: the card says so when you point at it
-          const about = kind !== 'Budget' ? `margin ${pct}, ${bad ? `${formatNumber(-g)} below budget` : g > 0.5 ? `${formatNumber(g)} above budget` : 'same as the budget'}`
-            : `margin ${pct}${forecast === budget ? '' : `, forecast now ${forecast}`}`;
-          return (
-            <button key={m} type="button" role="tab" aria-selected={m === month} title={`${kind}: ${about}`} aria-label={`${monthShort(at(m))}, ${kind}, ${about}`} className={mergeClasses(s.chip, m < posted && s.posted, m === month && s.chipOn)} onClick={() => setMonthOpen(m)}>
-              <span className={s.when}>{monthShort(at(m))}</span>
-              <span className={s.kind}>{kind}</span>
-              <span className={mergeClasses(s.gap, bad && s.gapBad)}>{Math.abs(g) > 0.5 && <span className={s.arrow}>{bad ? '▼' : '▲'}</span>}{pct}</span>
-            </button>
-          );
-        })}
-      </div>
+      <MonthStrip posted={posted} value={month} onChange={setMonthOpen} cards={span(n, (m) => {
+        const kind = kindOf(m);
+        const forecast = pctOf(p.margin[m], p.revenue[m]);
+        const budget = pctOf(p.marginBudget[m], p.revenueBudget[m]);
+        const g = kind === 'Budget' ? 0 : p.margin[m] - p.marginBudget[m];
+        const badge = kind === 'Budget' ? budget : forecast;
+        // The run rate can already differ from the budget: the card says so when you point at it
+        const about = kind === 'Budget' ? `margin ${badge}${forecast === budget ? '' : `, forecast now ${forecast}`}`
+          : `margin ${badge}, ${g < -0.5 ? `${formatNumber(-g)} below budget` : g > 0.5 ? `${formatNumber(g)} above budget` : 'same as the budget'}`;
+        return { name: monthShort(at(m)), kind, badge, about, tone: kind === 'Budget' ? 'plan' : g < -0.5 ? 'bad' : 'good', arrow: g < -0.5 ? '▼' : g > 0.5 ? '▲' : undefined };
+      })} />
       <div className={s.cols}>
         <section className={t.box} aria-label={monthLong(at(month))}>
-          <div className={t.between}><span className={t.row}><h3 className={t.title}>{monthLong(at(month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip></span>{isActual ? <span className={t.muted}>Posted from D365, WMS and HCM. Read only.</span> : canEdit && <EditHint />}</div>
+          <div className={t.between}><span className={t.row}><h3 className={t.title}>{monthLong(at(month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip>{!isActual && forecastNow !== pctOf(p.marginBudget[month], p.revenueBudget[month]) && <Chip tone={monthGap < -0.5 ? 'bad' : monthGap > 0.5 ? 'good' : 'neutral'}>Forecast {forecastNow}</Chip>}</span>{isActual ? <span className={t.muted}>Posted from D365, WMS and HCM. Read only.</span> : canEdit && <EditHint />}</div>
           <div className={t.scroll}>
             <table className={mergeClasses(t.table, s.left)}>
-              <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">{isActual ? 'Actual' : 'Forecast'}</th><th className="n">Difference</th><th className="n sep">Contract forecast</th><th className="n">Against contract budget</th></tr></thead>
+              <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">{isActual ? 'Actual' : 'Forecast'}</th><th className="n">Difference</th><th className="n sep"><span className={s.tipHead}>Contract forecast<InfoTip inline label="Contract forecast">{how}</InfoTip></span></th><th className="n">Against contract budget</th></tr></thead>
               <tbody>{rows((name, v, bud, o = {}) => (
                 <tr key={name} className={o.cls}>
-                  <td className={cx(o.indent && 'ind')}>{name}</td><td className="n">{formatNumber(bud[month])}</td>
-                  <td className="n">{o.key && canEdit && !isActual ? <NumberField value={v[month]} changed={changed(o.key, month)} label={`${name}, ${monthLong(at(month))}`} onCommit={(x) => editMonth(o.key!, month, x)} /> : formatNumber(v[month])}</td>
-                  <Diff value={v[month] - bud[month]} goodWhenUp={o.up} /><td className="n sep">{formatNumber(sum(v))}</td><Diff value={sum(v) - sum(bud)} goodWhenUp={o.up} />
+                  <td className={cx(o.indent && 'ind')}>{name}</td><td className="n">{formatExact(bud[month])}</td>
+                  <td className="n">{o.key && canEdit && !isActual ? <NumberField value={v[month]} changed={changed(o.key, month)} label={`${name}, ${monthLong(at(month))}`} onCommit={(x) => editMonth(o.key!, month, x)} /> : formatExact(v[month])}</td>
+                  <Diff exact value={v[month] - bud[month]} goodWhenUp={o.up} /><td className="n sep">{formatExact(sum(v))}</td><Diff exact value={sum(v) - sum(bud)} goodWhenUp={o.up} />
                 </tr>
               ))}</tbody>
             </table>
@@ -167,38 +156,36 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
         <div className={t.stack}>
           <MarginCard p={p} state={state} />
           <Calc title={`Margin up to ${monthShort(at(month))}`} rows={[['Accumulated budget', p.accMarginBudget[month]], [`Accumulated ${isActual ? 'actual' : 'actual and forecast'}`, p.accMargin[month]]]} total={['Against budget', p.accMargin[month] - p.accMarginBudget[month]]} />
-          <Calc title={`Cash in ${monthShort(at(month))}`} note="Invoices go out the month after the work." rows={[['Invoiced', p.invoiced[month]], ['Cost paid', p.totalCost[month]], ['Net cash', p.netCash[month], true]]} total={['Accumulated cash', p.accCash[month]]} after={['Working capital needed', Math.max(0, -p.accCash[month])]} />
+          <Calc title={`Cash in ${monthShort(at(month))}`} rows={[[isActual ? 'Collected' : 'Expected collection', p.collected[month]], [isActual ? 'Actual expenses incurred' : 'Expected expenses', p.totalCost[month]]]} total={['Net cash this month', p.netCash[month]]} after={['Working capital required', p.capitalRequired[month]]} />
         </div>
       </div>
     </>
   );
 
-  const left = n - posted;
   const yearView = (
     <div className={s.cols}>
       <section className={t.box} aria-label="Full contract">
         <span className={t.row}><h3 className={t.title}>Full contract</h3><Chip>{n} months · {posted} posted</Chip></span>
         <div className={t.scroll}>
           <table className={mergeClasses(t.table, s.left)}>
-            <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">Actual ({posted} {posted === 1 ? 'month' : 'months'})</th><th className="n">Forecast ({left} {left === 1 ? 'month' : 'months'} left)</th><th className="n sep">Full contract</th><th className="n">Difference</th></tr></thead>
+            <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">Actual ({posted} {posted === 1 ? 'month' : 'months'})</th><th className="n"><span className={s.tipHead}>Forecast ({left} {left === 1 ? 'month' : 'months'} left)<InfoTip inline label="Forecast">{how}</InfoTip></span></th><th className="n sep">Full contract</th><th className="n">Difference</th></tr></thead>
             <tbody>{rows((name, v, bud, o = {}) => (
               <tr key={name} className={o.cls}>
-                <td className={cx(o.indent && 'ind')}>{name}</td><td className="n">{formatNumber(sum(bud))}</td><td className="n">{formatNumber(sum(v.slice(0, posted)))}</td>
-                <td className="n">{o.key && canEdit ? <NumberField width={104} value={sum(v.slice(posted))} label={`${name}, forecast for the months left`} onCommit={(x) => editRest(o.key!, x)} /> : formatNumber(sum(v.slice(posted)))}</td>
-                <td className="n sep"><b>{formatNumber(sum(v))}</b></td><Diff value={sum(v) - sum(bud)} goodWhenUp={o.up} />
+                <td className={cx(o.indent && 'ind')}>{name}</td><td className="n">{formatExact(sum(bud))}</td><td className="n">{formatExact(sum(v.slice(0, posted)))}</td>
+                <td className="n">{o.key && canEdit ? <NumberField width={104} value={sum(v.slice(posted))} label={`${name}, forecast for the months left`} onCommit={(x) => editRest(o.key!, x)} /> : formatExact(sum(v.slice(posted)))}</td>
+                <td className="n sep"><b>{formatExact(sum(v))}</b></td><Diff exact value={sum(v) - sum(bud)} goodWhenUp={o.up} />
               </tr>
             ))}</tbody>
           </table>
         </div>
         <h3 className={t.title}>Margin by month <span className={t.muted}>click a month to open it</span></h3>
         <MarginByMonth p={p} months={span(n, (m) => monthShort(at(m)))} onPick={(m) => { setMonthOpen(m); setMode('month'); }} />
-        <div className={t.between}><Button icon={<ChevronLeft size={16} />} onClick={() => setMode('month')}>Month view</Button><Button onClick={() => setMode('grid')}>See every month in a grid</Button></div>
+        <div className={t.between}><Button icon={<ChevronLeft size={16} />} onClick={() => setMode('month')}>Month view</Button><Button onClick={() => setMode('grid')}>See every month</Button></div>
       </section>
       <div className={t.stack}>
         <MarginCard p={p} state={state} />
         <Calc title="Margin over the contract" rows={[['Budgeted margin', p.accMarginBudget[n - 1]], ['Forecast margin', p.accMargin[n - 1]]]} total={['Against budget', p.gapAtEnd]} />
-        <Calc title="Cash over the contract" note={`Cash margin ${formatPercent(p.cashMarginPct)} in the contract months, ${formatPercent(p.cashMarginLatePct)} with the late collection.`}
-          rows={[['Invoiced, all', sum(p.invoiced)], ['Cost paid', p.sums.cost], ['Net cash at the end', p.accCash[n], true], [`Lowest cash point${need > 0.5 ? ` (${p.lowestCashAt < n ? monthShort(at(p.lowestCashAt)) : 'after the end'})` : ''}`, -need, true]]} after={['Working capital needed', need]} />
+        <Calc title="Cash over the contract" note="Plan it by month in the Billing and cash tab." rows={[['Collected', sum(p.collected)], ['Expenses incurred', p.sums.cost]]} total={['Net cash at the end', p.accCash[n - 1]]} after={[`Working capital required${need > 0.5 ? ` (${monthShort(at(p.lowestCashAt))})` : ''}`, need]} />
       </div>
     </div>
   );
@@ -216,12 +203,11 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
     const more = !a ? '' : margin
       ? up.map((d) => `${d.name} +${formatWholeK(d.over)}`).join(' · ') || 'Revenue is below plan'
       // A posted month cannot change, so a better forecast does not help
-      : p.lowestCashAt < posted ? 'Needs more capital approved' : 'Cut cost or invoice faster';
+      : p.lowestCashAt < posted ? 'Needs more capital approved' : 'Cut cost or collect faster';
     return {
       status,
       info: <>{status}{more && <><br />{more}</>}</>,
-      action: a && margin && canEdit ? (close: () => void) => <Button size="small" icon={<Lightbulb size={14} color="#D99A00" fill="#FFD84D" />} onClick={() => { close(); startFix(true); }}>{state === 'warn' ? 'Close the rest' : 'Plan a fix'}</Button>
-        : a && !margin && hodHere && active ? (close: () => void) => <Button size="small" onClick={() => { close(); setAskCapital(true); }}>Request capital</Button> : undefined,
+      action: a && margin && canEdit ? (close: () => void) => <Button size="small" icon={<Lightbulb size={14} color="#D99A00" fill="#FFD84D" />} onClick={() => { close(); startFix(true); }}>{state === 'warn' ? 'Close the rest' : 'Plan a fix'}</Button> : undefined,
     };
   };
 
@@ -255,7 +241,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
         {active && <RevisionBox contractId={c.id} p={p} canAsk={hodHere} outcome={c.commercialOutcome} />}
       </PopoverSurface>
     </Popover>
-    {(historyCount > 0 || toRequest) && <CounterBadge size="small" count={historyCount} dot={!historyCount} color={toRequest ? 'danger' : 'brand'} />}
+    {(historyCount > 0 || toRequest) && <CounterBadge size="small" count={historyCount} dot={!historyCount} color={toRequest ? 'danger' : 'brand'} style={historyCount ? undefined : { top: 1, right: 1 }} />}
     </span>
   );
 
@@ -264,7 +250,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
     { label: 'Forecast margin', value: formatWholeK(p.accMargin[n - 1]), sub: formatPercent(p.forecastPct), tone: state, ...alertOf('margin') },
     { label: 'Budgeted margin', value: formatWholeK(p.accMarginBudget[n - 1]), sub: formatPercent(p.targetPct) },
     { label: 'Working capital', value: need > 0.5 ? formatWholeK(need) : 'None needed', sub: need > 0.5 ? monthShort(at(p.lowestCashAt)) : '', tone: overCapital ? 'bad' : undefined, ...alertOf('workingCapital') },
-    { label: 'Cash margin', value: formatPercent(p.cashMarginPct), info: `${formatPercent(p.cashMarginLatePct)} with late collection` },
+    { label: 'Cash margin', value: formatPercent(p.cashMarginPct), info: 'Cash left at the end, as a share of what is collected' },
   ]} />
   );
 
@@ -273,7 +259,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
       <div className={t.between}>
         <span className={t.row}>
           {picker}
-          <Toggle label="View" value={mode === 'grid' ? 'year' : mode} onChange={setMode} options={[{ key: 'month' as Mode, label: 'Month' }, { key: 'year' as Mode, label: 'Full year' }]} />
+          <Toggle label="View" value={mode} onChange={setMode} options={[{ key: 'year' as Mode, label: 'Full year' }, { key: 'month' as Mode, label: 'Month' }, { key: 'grid' as Mode, label: 'Every month' }]} />
         </span>
         <span className={t.row}>
           {history}
@@ -283,9 +269,8 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
           {canEdit && <Button appearance="primary" icon={<SlidersHorizontal size={16} />} onClick={() => startFix(behind)}>Adjust forecast</Button>}
         </span>
       </div>
-      {mode === 'month' ? monthView : mode === 'year' ? yearView : <MonthsGrid contract={c} p={p} canEdit={canEdit} changed={changed} onEdit={editMonth} onBack={() => setMode('year')} />}
+      {mode === 'month' ? monthView : mode === 'year' ? yearView : <MonthsGrid contract={c} p={p} canEdit={canEdit} changed={changed} onEdit={editMonth} />}
       {adjust && <AdjustPanel contract={c} view={view} start={adjust} onClose={() => setAdjust(null)} />}
-      {askCapital && <WorkingCapitalDialog contract={c} subJobId={view} onClose={() => setAskCapital(false)} />}
     </div>
   );
 }
@@ -296,9 +281,9 @@ function Calc({ title, rows, total, after, note }: { title: string; rows: [strin
     <section className={t.box} aria-label={title}>
       <h3 className={t.title}>{title}</h3>
       <table className={t.table}><tbody>
-        {rows.map(([name, v, signed]) => <tr key={name}><td>{name}</td><td className={cx('n', signed && v < -0.05 && 'bad')}>{formatNumber(v)}</td></tr>)}
-        {total && <tr className="tot"><td>{total[0]}</td><td className={cx('n', total[1] < -0.5 ? 'bad' : 'good')}>{formatNumber(total[1])}</td></tr>}
-        {after && <tr className={cx(!total && 'tot')}><td>{after[0]}</td><td className="n">{formatNumber(after[1])}</td></tr>}
+        {rows.map(([name, v, signed]) => <tr key={name}><td>{name}</td><td className={cx('n', signed && v < -0.05 && 'bad')}>{formatExact(v)}</td></tr>)}
+        {total && <tr className="tot"><td>{total[0]}</td><td className={cx('n', total[1] < -0.5 ? 'bad' : 'good')}>{formatExact(total[1])}</td></tr>}
+        {after && <tr className={cx(!total && 'tot')}><td>{after[0]}</td><td className="n">{formatExact(after[1])}</td></tr>}
       </tbody></table>
       {note && <p className={t.muted}>{note}</p>}
     </section>

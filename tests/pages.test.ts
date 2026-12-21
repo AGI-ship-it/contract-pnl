@@ -19,8 +19,8 @@ test('contracts list and manpower match the prototype', () => {
   for (const i of [0, 1]) {
     const c = data.contracts[i];
     const f = contractFigures(data, 'commercial', c)!;
-    const [A, ETC, inv, wc, mTD, mF, mT]: number[] = JSON.parse(ref.run(i, "(() => { const p = pl('all'); return JSON.stringify([p.A, p.ETC, p.invTD, p.wc, p.mTD, p.mF, p.mT]); })()"));
-    near(f.actualCost, A, 'actual'); near(f.estimateToComplete, ETC, 'etc'); near(f.invoiced, inv, 'invoiced'); near(f.workingCapital, wc, 'wc');
+    const [A, ETC, mTD, mF, mT]: number[] = JSON.parse(ref.run(i, "(() => { const p = pl('all'); return JSON.stringify([p.A, p.ETC, p.mTD, p.mF, p.mT]); })()"));
+    near(f.actualCost, A, 'actual'); near(f.estimateToComplete, ETC, 'etc'); 
     near(f.toDatePct!, mTD, 'to date'); near(f.forecastPct, mF, 'forecast'); near(f.targetPct, mT, 'target');
     const heads: number[] = JSON.parse(ref.run(i, 'JSON.stringify(C.jobs.flatMap((j, q) => j.roles.map((r, k) => C.hc[q][C.closed - 1][k])))'));
     assert.deepEqual(manpowerRows(data, c, data.subJobs.filter((j) => j.contractId === c.id).map((j) => j.id)).map((r) => r.deployed), heads);

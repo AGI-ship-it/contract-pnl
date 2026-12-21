@@ -16,6 +16,13 @@ export const stageOf = (c: Contract) => STAGE_OF[c.status];
 export const jobsOf = (data: PnlData, contractId: string) => data.subJobs.filter((j) => j.contractId === contractId);
 export const versionOf = (data: PnlData, contractId: string) => data.budgetVersions.find((v) => v.contractId === contractId);
 
+/** The HODs in the order they approve: the order of their sub-jobs. */
+export const approvalOrder = (data: PnlData, contractId: string) => [...new Set(jobsOf(data, contractId).map((j) => j.hod))];
+
+/** The Head of Finance answers last, when every HOD has accepted. */
+export const financeTurn = (data: PnlData, contractId: string) =>
+  versionOf(data, contractId)?.financeApproval === 'Pending' && jobsOf(data, contractId).every((j) => j.approval === 'Approved');
+
 /** A sub-job's monthly revenue, cost and margin in the budget. */
 export function subJobBudget(b: Book, subJobId: string) {
   const revenue = b.budget(subJobId, 'rev');
@@ -62,7 +69,7 @@ export function nextStep(data: PnlData, c: Contract): { text: string; role: Role
     case 'Waiting': {
       const waiting = jobsOf(data, c.id).filter((j: SubJob) => j.approval === 'Waiting');
       return waiting.length
-        ? one('Each HOD approves their share', waiting[0].hod, [...new Set(waiting.map((j) => ROLE_NAMES[j.hod]))].join(', '))
+        ? one(`${[...new Set(waiting.map((j) => ROLE_NAMES[j.hod]))].join(' and ')} approves their share`, waiting[0].hod)
         : one('Head of Finance approves the budget. It has no signed bid', 'headFinance');
     }
     case 'Ready': return one('Activate the contract to start delivery', 'commercial');

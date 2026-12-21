@@ -2,15 +2,16 @@ import { Button, Input, Link, makeStyles, mergeClasses, tokens } from '@fluentui
 import { Check, FileUp, Link2, Plus, X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { visibleSubJobs } from '../../lib/pnl/access';
-import { addSubJob, clearBudget, connectBid, connectBudget, removeSubJob, sampleExcelBudget, sendBudget, updateSubJob } from '../../lib/pnl/actions';
+import { addSubJob, budgetCost, clearBudget, connectBid, connectBudget, removeSubJob, sampleExcelBudget, sendBudget, updateSubJob } from '../../lib/pnl/actions';
 import { openBook } from '../../lib/pnl/calc';
 import { formatK, formatPercent, sum } from '../../lib/pnl/format';
 import { OTHER_COST_LINES, ROLE_NAMES, SERVICES, SOURCE_NAMES } from '../../lib/pnl/reference';
-import { contractBudget, jobsOf, subJobBudget, versionOf } from '../../lib/pnl/stages';
+import { approvalOrder, contractBudget, financeTurn, jobsOf, subJobBudget, versionOf } from '../../lib/pnl/stages';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import type { Contract, SubJob } from '../../types/pnl';
-import { FileName, Notice, Pick, useParts } from '../pnl/parts';
+import { FileName, Notice, Pick, Route, useParts } from '../pnl/parts';
+import { NumberField } from '../pnl/NumberField';
 import { statusTone } from '../pnl/RequestTable';
 import { Chip } from '../ui';
 import { AnswerBudget } from './AnswerBudget';
@@ -61,10 +62,11 @@ function BudgetSteps({ contract: c }: { contract: Contract }) {
   const jobs = b.subJobs;
   const version = versionOf(data, c.id);
   const total = version?.total;
-  const { revenue, shares } = contractBudget(b);
+  const { revenue, shares, cost: jobCosts } = contractBudget(b);
+  const typedCost = !!total && jobs.some((j) => j.monthlyCost !== undefined);
   const splitOk = !!total && shares === 100 && jobs.every((j) => !!j.service);
   const [picked, setStep] = useState(total ? 1 : 0);
-  const step = Math.min(picked, !total ? 0 : splitOk ? 2 : 1);
+  const step = Math.min(picked, total ? 1 : 0);
   const bid = data.wonBids.find((w) => w.id === c.wonBid);
   const rejected = jobs.filter((j) => j.approval === 'Rejected');
 
@@ -114,14 +116,20 @@ function BudgetSteps({ contract: c }: { contract: Contract }) {
     </section>
   );
 
+  const approvers = [...approvalOrder(data, c.id).map((h) => ROLE_NAMES[h]), ...(version?.needsHeadOfFinance ? [ROLE_NAMES.headFinance] : [])];
+  const send = () => {
+    update((d) => sendBudget(d, c.id, role));
+    notify(`Sent to ${approvers[0]}`, approvers[1] ? `${approvers[1]} gets it next.` : undefined);
+  };
+
   const full = c.type === 'Single service' || jobs.length >= SERVICES.length;
   const split = (
     <section className={s.box} aria-label="Split by sub-job">
       <h3 className={s.title}>Split by sub-job</h3>
-      <p className={s.muted}>Each sub-job gets its share of revenue and budget, and one HOD who owns its P&L.</p>
+      <p className={s.muted}>Revenue follows the share of the contract. Cost a month starts from the budget: type your own figure once the team has worked it out. One HOD owns each P&L.</p>
       <div className={s.scroll}>
         <table className={mergeClasses(s.table, x.left)}>
-          <thead><tr><th>Job code</th><th>Service</th><th>HOD</th><th className="n">Share %</th><th className="n">Revenue a month</th><th className="n">Cost a month</th><th className="n">Margin</th><th aria-label="Remove" /></tr></thead>
+          <thead><tr><th>Job code</th><th>Service</th><th>HOD</th><th className="n" style={{ width: 104, whiteSpace: 'normal' }}>Revenue share of contract %</th><th className="n">Revenue a month</th><th className="n">Cost a month</th><th className="n">Margin</th><th aria-label="Remove" /></tr></thead>
           <tbody>
             {jobs.map((j) => {
               const f = subJobBudget(b, j.id);
@@ -129,11 +137,11 @@ function BudgetSteps({ contract: c }: { contract: Contract }) {
               return (
                 <tr key={j.id}>
                   <td style={{ whiteSpace: 'nowrap' }}>{j.id}</td>
-                  <td><Pick label={`Service of ${j.id}`} width={210} value={j.service} options={SERVICES.map((v) => ({ key: v.name, label: used(v.name) ? `${v.name} (already added)` : v.name, disabled: used(v.name) }))}
+                  <td><Pick label={`Service of ${j.id}`} width={196} value={j.service} options={SERVICES.map((v) => ({ key: v.name, label: used(v.name) ? `${v.name} (already added)` : v.name, disabled: used(v.name) }))}
                     onChange={(service) => { update((d) => updateSubJob(d, c.id, j.id, { service })); notify(`HOD set to ${ROLE_NAMES[SERVICES.find((v) => v.name === service)!.hod]}`, 'Change it if another HOD owns it here.', { intent: 'info' }); }} /></td>
-                  <td><Pick label={`HOD of ${j.id}`} width={190} value={j.hod} options={HOD_OPTIONS} onChange={(hod) => update((d) => updateSubJob(d, c.id, j.id, { hod }))} /></td>
-                  <td className="n"><Input aria-label={`Share of ${j.id}`} type="number" min={0} max={100} style={{ width: 80 }} value={String(j.revenueShare)} onFocus={(e) => e.currentTarget.select()} onChange={(_, d) => update((y) => updateSubJob(y, c.id, j.id, { revenueShare: Math.max(0, Number(d.value) || 0) }))} /></td>
-                  <td className="n">{formatK(f.revenue)}</td><td className="n">{formatK(f.cost)}</td><td className={f.marginPct < LOW_MARGIN ? 'n bad' : 'n'}>{f.revenue ? formatPercent(f.marginPct) : '–'}</td>
+                  <td><Pick label={`HOD of ${j.id}`} width={176} value={j.hod} options={HOD_OPTIONS} onChange={(hod) => update((d) => updateSubJob(d, c.id, j.id, { hod }))} /></td>
+                  <td className="n"><Input aria-label={`Revenue share of ${j.id}`} type="number" min={0} max={100} style={{ width: 80 }} value={String(j.revenueShare)} onFocus={(e) => e.currentTarget.select()} onChange={(_, d) => update((y) => updateSubJob(y, c.id, j.id, { revenueShare: Math.max(0, Number(d.value) || 0) }))} /></td>
+                  <td className="n">{formatK(f.revenue)}</td><td className="n"><NumberField value={f.cost} changed={j.monthlyCost !== undefined} label={`Cost a month of ${j.id}`} onCommit={(monthlyCost) => update((d) => updateSubJob(d, c.id, j.id, { monthlyCost }))} /></td><td className={f.marginPct < LOW_MARGIN ? 'n bad' : 'n'}>{f.revenue ? formatPercent(f.marginPct) : '–'}</td>
                   <td>{jobs.length > 1 && <Button appearance="subtle" size="small" icon={<X />} aria-label={`Remove ${j.id}`} onClick={() => update((d) => removeSubJob(d, c.id, j.id))} />}</td>
                 </tr>
               );
@@ -145,21 +153,16 @@ function BudgetSteps({ contract: c }: { contract: Contract }) {
         {c.type === 'Single service' ? <span className={s.muted}>Single service contract: one sub-job only.</span> : !full && <Button icon={<Plus />} onClick={() => update((d) => addSubJob(d, c.id))}>Add sub-job</Button>}
         <span role="status" className={mergeClasses(s.text, shares === 100 ? s.good : s.bad)}>{shares === 100 ? 'Shares add up to 100%.' : `Shares add up to ${shares}%. ${shares > 100 ? `Remove ${shares - 100}` : `Add ${100 - shares}`}% more.`}</span>
       </div>
+      {typedCost && <p className={s.text}>The costs add up to <b>{formatK(jobCosts)} a month</b>. The budget you connected has {formatK(budgetCost(total))}.</p>}
+      <div className={s.row}><b className={s.text}>Approval</b><Route stops={approvers.map((name) => ({ name }))} /></div>
     </section>
   );
 
-  const review = (
-    <section className={s.box} aria-label="Check and send">
-      <h3 className={s.title}>Check and send</h3>
-      <BudgetSummary contract={c} jobs={jobs} />
-      <p className={s.text}>Each HOD gets a request to accept their share of the budget and the target margin.{version?.needsHeadOfFinance && <b className={s.bad}> The Head of Finance approves too, as there is no signed bid.</b>}</p>
-    </section>
-  );
-
+  // The third step, approval, starts when the budget is sent
   const steps = [
     { name: 'Connect budget', sub: total ? (version?.needsHeadOfFinance ? 'No signed bid' : 'Signed bid') : 'D365 or Excel', open: true },
     { name: 'Sub-jobs', sub: total ? `${jobs.length} sub-job${jobs.length === 1 ? '' : 's'} · ${shares}%` : 'Split and HODs', open: !!total },
-    { name: 'Send for approval', sub: 'HODs accept', open: splitOk },
+    { name: 'Approval', sub: approvers.length > 1 ? 'One approver after the other' : `${approvers[0] ?? 'HOD'} accepts`, open: false },
   ];
   return (
     <>
@@ -174,12 +177,11 @@ function BudgetSteps({ contract: c }: { contract: Contract }) {
           </li>
         ))}
       </ol>
-      {step === 0 ? budget ?? connect : step === 1 ? split : review}
+      {step === 0 ? budget ?? connect : split}
       <div className={s.between}>
         {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : <span />}
         {step === 0 && total && <Button appearance="primary" onClick={() => setStep(1)}>Continue to sub-jobs</Button>}
-        {step === 1 && <Button appearance="primary" disabled={!splitOk} onClick={() => setStep(2)}>Continue to send</Button>}
-        {step === 2 && <Button appearance="primary" onClick={() => { update((d) => sendBudget(d, c.id, role)); notify('Sent for approval', 'Switch "Signed in as" to each HOD. Their share waits in Approvals.'); }}>Send for approval</Button>}
+        {step === 1 && <Button appearance="primary" disabled={!splitOk} onClick={send}>Send to {approvers[0]}</Button>}
       </div>
       <input ref={file} type="file" accept=".xlsx,.xls,.csv" hidden aria-label="Budget Excel" onChange={(e) => {
         const f = e.target.files?.[0];
@@ -206,7 +208,7 @@ function BudgetSummary({ contract: c, jobs, withStatus }: { contract: Contract; 
   return (
     <div className={s.scroll}>
       <table className={s.table}>
-        <thead><tr><th>Sub-job</th><th>HOD</th><th className="n">Share</th><th className="n">Revenue a month</th><th className="n">Cost a month</th><th className="n">Target margin</th>{withStatus && <th>Approval</th>}</tr></thead>
+        <thead><tr><th>Sub-job</th><th>HOD</th><th className="n">Revenue share</th><th className="n">Revenue a month</th><th className="n">Cost a month</th><th className="n">Target margin</th>{withStatus && <th>Approval</th>}</tr></thead>
         <tbody>
           {rows.map(({ j, f }) => (
             <tr key={j.id}>
@@ -244,7 +246,7 @@ function BudgetApproval({ contract: c }: { contract: Contract }) {
           const f = subJobBudget(b, j.id);
           return (
             <section key={j.id} className={mergeClasses(s.box, j.hod === role && j.approval === 'Waiting' && x.mine)} aria-label={`${j.id} ${j.service}`}>
-              <div className={s.between}><b>{j.id}</b><Chip tone={statusTone(j.approval)}>{j.approval}</Chip></div>
+              <div className={s.between}><b>{j.id}</b><Chip tone={statusTone(j.approval)}>{j.approval === 'Draft' ? 'Not sent yet' : j.approval}</Chip></div>
               <p className={s.muted}>{j.service} · {ROLE_NAMES[j.hod]} · {j.revenueShare}% of the contract</p>
               <table className={s.table}><tbody>
                 <tr><td>Revenue a month</td><td className="n">{formatK(f.revenue)}</td></tr><tr><td>Manpower a month</td><td className="n">{formatK(f.manpower)}</td></tr><tr><td>Other cost a month</td><td className="n">{formatK(f.other)}</td></tr>
@@ -258,7 +260,7 @@ function BudgetApproval({ contract: c }: { contract: Contract }) {
         })}
         {finance && (
           <section className={mergeClasses(s.box, role === 'headFinance' && finance === 'Pending' && x.mine)} aria-label="Head of Finance">
-            <div className={s.between}><b>Head of Finance</b><Chip tone={statusTone(finance)}>{finance === 'Pending' ? 'Waiting' : finance}</Chip></div>
+            <div className={s.between}><b>Head of Finance</b><Chip tone={finance === 'Pending' && !financeTurn(data, c.id) ? 'neutral' : statusTone(finance)}>{finance !== 'Pending' ? finance : financeTurn(data, c.id) ? 'Waiting' : 'Not sent yet'}</Chip></div>
             <p className={s.muted}>The budget has no signed bid: {c.budgetSource && SOURCE_NAMES[c.budgetSource].toLowerCase()}.</p>
             {others === 0 && <table className={s.table}><tbody><tr><td>Cost budget a month</td><td className="n">{formatK(whole.cost)}</td></tr><tr className="tot"><td>Target margin</td><td className="n">{whole.marginPct === null ? '–' : formatPercent(whole.marginPct)}</td></tr></tbody></table>}
             <AnswerBudget contractId={c.id} />

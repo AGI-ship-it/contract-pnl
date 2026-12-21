@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMockData } from '../src/data/mockData.ts';
 import { postNextMonth } from '../src/data/postActuals.ts';
-import { computeAlerts, computeBilling, computePnl, openBook, revisionRoute } from '../src/lib/pnl/calc.ts';
+import { computeAlerts, computePnl, openBook, revisionRoute } from '../src/lib/pnl/calc.ts';
 import { adjustForecast, previewAdjustment, resetForecast, setMonth, setMonthsLeft, type Adjustment } from '../src/lib/pnl/forecast.ts';
 import { monthAt, monthIndex, monthShort, round1 } from '../src/lib/pnl/format.ts';
 import type { CostLineKey, PnlData } from '../src/types/pnl.ts';
@@ -24,7 +24,7 @@ function close(actual: unknown, expected: unknown, label: string) {
   } else assert.equal(actual, expected, label);
 }
 
-/** Every number of every view of every contract, against the prototype. */
+/** Every P&L number of every view of every contract, against the prototype. */
 function matches(data: PnlData, ref: Reference, when: string) {
   IDS.forEach((id, c) => {
     const b = openBook(data, id);
@@ -37,19 +37,13 @@ function matches(data: PnlData, ref: Reference, when: string) {
         ['revenue', p.revenue, r.rev], ['revenue budget', p.revenueBudget, r.revB], ['cost', p.totalCost, r.tc], ['cost budget', p.totalBudget, r.tb],
         ['margin', p.margin, x.mg], ['margin budget', p.marginBudget, x.mgB], ['acc margin', p.accMargin, x.cum], ['acc margin budget', p.accMarginBudget, x.cumB],
         ['target %', p.targetPct, x.tmB], ['forecast %', p.forecastPct, x.tmF], ['to date %', p.toDatePct ?? 0, r.mTD], ['gap', p.gapAtEnd, x.gapEnd], ['over budget', p.overBudget, r.C - r.CB],
-        ['invoiced', p.invoiced, x.inv], ['net cash', p.netCash, x.netc], ['acc cash', p.accCash, x.cumc],
-        ['working capital', p.workingCapitalNeeded, Math.abs(x.wcNeed)], ['lowest month', p.lowestCashAt, x.lowAt], ['cash margin', p.cashMarginPct, x.cashIn], ['late cash margin', p.cashMarginLatePct, x.cashAll],
       ];
       for (const l of Object.keys(r.cost) as CostLineKey[]) rows.push([`cost ${l}`, p.cost[l], r.cost[l]], [`budget ${l}`, p.costBudget[l], r.bud[l]]);
       p.drivers.forEach((d, i) => rows.push([`driver ${d.key}`, d.name, x.drv[i].t], [`${d.key} over`, d.over, x.drv[i].over], [`${d.key} over to date`, d.overToDate, x.drv[i].overTD]));
-      const bill = computeBilling(b, p);
-      rows.push(
-        ['invoiced to date', bill.invoicedToDate, r.invTD], ['collected', bill.collectedToDate, r.colTD], ['receivables', bill.receivables, r.ar], ['wip', bill.wip, r.wip], ['payables', bill.payables, r.apay],
-        ['wc required', bill.workingCapitalRequired, r.wc], ['collections', bill.collected, r.col], ['paid out', bill.paidOut, r.out], ['cash position', bill.accCash, r.cash], ['peak need', bill.peakCashNeed, Math.abs(r.need)],
-        ['approved wc', b.approvedWorkingCapital, ref.run(c, 'wcApproved()')],
-      );
-      const alerts = computeAlerts(b, p);
-      const refAlerts = ref.run(c, `twoAlerts(sheetCalc(${rv}))`);
+      rows.push(['approved wc', b.approvedWorkingCapital, ref.run(c, 'wcApproved()')]);
+      // Cash no longer follows the prototype, so only the margin alert is compared
+      const alerts = computeAlerts(b, p).filter((a) => a.kind === 'margin');
+      const refAlerts = ref.run(c, `twoAlerts(sheetCalc(${rv}))`).filter((a: { title: string }) => a.title.includes('margin'));
       rows.push(['alert count', alerts.length, refAlerts.length]);
       alerts.forEach((a, i) => rows.push(['alert title', a.title, refAlerts[i].title], ['alert text', a.text.replaceAll(SIGN, ''), refAlerts[i].text], ['alert amount', a.amount, refAlerts[i].amt]));
       const route = revisionRoute(p);
@@ -65,7 +59,7 @@ test('sample contracts match the prototype', () => matches(createMockData(), loa
 
 test('known figures from the prototype', () => {
   const p = computePnl(openBook(createMockData(), HARBOUR));
-  assert.deepEqual([p.targetPct, p.forecastPct, p.gapAtEnd, p.workingCapitalNeeded].map(round1), [17.5, 13.9, -536.4, 1021.7]);
+  assert.deepEqual([p.targetPct, p.forecastPct, p.gapAtEnd].map(round1), [17.5, 13.9, -536.4]);
 });
 
 test('typed months, parent spread and months-left totals', () => {

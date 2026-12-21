@@ -45,6 +45,24 @@ export function setMonthsLeft(data: PnlData, contractId: string, view: View, lin
   return writeCells(data, b, view, left.map((m, i) => ({ line, m, value: old > 0 ? (total * now[i]) / old : total / left.length })), { by, typed: true });
 }
 
+/** What the client is expected to pay in one month. A parent total is split across sub-jobs by their invoice plan. */
+export function setCollection(data: PnlData, contractId: string, view: View, m: number, value: number): PnlData {
+  const b = openBook(data, contractId);
+  if (m < b.posted || m >= b.n) throw new Error('Only months left can change. Posted months are read only.');
+  const ids = subJobIds(b, view);
+  const plan = ids.map((id) => b.budget(id, 'rev'));
+  const total = sum(plan);
+  const month = monthAt(b.contract, m);
+  let rest = round1(value);
+  const rows = ids.map((subJobId, i) => {
+    // The last sub-job takes the rounding difference, so the total reads back the same
+    const amount = i === ids.length - 1 ? Math.max(0, round1(rest)) : round1(total > 0 ? (value * plan[i]) / total : value / ids.length);
+    rest -= amount;
+    return { subJobId, month, amount };
+  });
+  return { ...data, collections: [...(data.collections ?? []).filter((r) => !(r.month === month && ids.includes(r.subJobId))), ...rows] };
+}
+
 /** Back to the run rate: remove the typed values. */
 export function resetForecast(data: PnlData, contractId: string, view: View): PnlData {
   const ids = new Set(subJobIds(openBook(data, contractId), view));

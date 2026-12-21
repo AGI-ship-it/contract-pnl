@@ -11,7 +11,7 @@ import { computePnl, openBook, revisionRoute, runRate, type View } from './calc.
 import { adjustForecast, canCut, resetForecast, type Adjustment } from './forecast.ts';
 import { formatK, formatNumber, formatPercent, monthAt, monthLong, monthShort, round1, sum } from './format.ts';
 import { COST_LINES, OTHER_COST_LINES, ROLE_NAMES, SERVICES, SOURCE_NAMES } from './reference.ts';
-import { jobsOf, versionOf } from './stages.ts';
+import { approvalOrder, financeTurn, jobsOf, versionOf } from './stages.ts';
 
 type Costs = BudgetTotal['costs'];
 const NO_COSTS: Costs = { ot: 0, med: 0, visa: 0, sub: 0, mat: 0, oth: 0, camp: 0, trn: 0, dep: 0 };
@@ -79,7 +79,7 @@ export function deleteContract(data: PnlData, id: string): PnlData {
   const mine = <T extends { contractId: string }>(rows: T[]) => rows.filter((r) => r.contractId !== id);
   return {
     ...data, contracts: data.contracts.filter((c) => c.id !== id), subJobs: mine(data.subJobs), budgetVersions: mine(data.budgetVersions),
-    budgetLines: keep(data.budgetLines), manpower: keep(data.manpower), actuals: keep(data.actuals), headcounts: keep(data.headcounts), forecast: keep(data.forecast),
+    budgetLines: keep(data.budgetLines), manpower: keep(data.manpower), actuals: keep(data.actuals), headcounts: keep(data.headcounts), forecast: keep(data.forecast), collections: keep(data.collections),
     revisions: keep(data.revisions), workingCapital: keep(data.workingCapital), staff: keep(data.staff), gaps: mine(data.gaps), changes: mine(data.changes),
     log: data.log.filter((a) => a.recordId !== id),
   };
@@ -104,17 +104,29 @@ function writeBudget(data: PnlData, contractId: string, rows: { subJobId: string
   };
 }
 
-/** Each sub-job gets its share of every line of the contract's budget. */
+/** Bring every line up or down in proportion, so the budget adds up to the cost a month the team typed. */
+function fitBudget({ roles, costs }: { roles: BudgetTotal['roles']; costs: Costs }, target: number) {
+  const salaries = sum(roles.map((r) => r.headcount * r.costPerHead));
+  const now = salaries + sum(Object.values(costs));
+  const factor = now ? target / now : 0;
+  const next = Object.fromEntries(OTHER_COST_LINES.map((l) => [l.key, round1(costs[l.key] * factor)])) as Costs;
+  const rest = target - sum(Object.values(next));
+  // Salaries take the rounding difference. With no staff it goes to other direct cost.
+  if (salaries && factor) return { roles: roles.map((r) => ({ ...r, costPerHead: (r.costPerHead * rest) / salaries })), costs: next };
+  return { roles: roles.map((r) => ({ ...r, headcount: 0 })), costs: { ...next, oth: Math.max(0, round1(next.oth + rest)) } };
+}
+
+/** Each sub-job gets its share of every line of the contract's budget, or the cost a month typed for it. */
 function splitBudget(data: PnlData, contractId: string): PnlData {
   const total = versionOf(data, contractId)?.total;
   if (!total) return data;
   return writeBudget(data, contractId, jobsOf(data, contractId).map((j) => {
     const share = j.revenueShare / 100;
-    return {
-      subJobId: j.id,
+    const own = {
       roles: total.roles.map((r) => ({ ...r, headcount: Math.round(r.headcount * share) })),
       costs: Object.fromEntries(OTHER_COST_LINES.map((l) => [l.key, round1(total.costs[l.key] * share)])) as Costs,
     };
+    return { subJobId: j.id, ...(j.monthlyCost === undefined ? own : fitBudget(own, j.monthlyCost)) };
   }));
 }
 
@@ -122,7 +134,9 @@ export function connectBudget(data: PnlData, contractId: string, total: BudgetTo
   const old = versionOf(data, contractId);
   const version = { id: old?.id ?? `${contractId}-v1`, contractId, version: old?.version ?? 1, status: 'Draft' as const, needsHeadOfFinance: source !== 'Won bid', file, total };
   let next: PnlData = { ...data, budgetVersions: [...data.budgetVersions.filter((v) => v.contractId !== contractId), version] };
-  next = splitBudget(patchContract(next, contractId, { budgetSource: source }), contractId);
+  // A new budget starts from the shares again
+  next = patchJobs(patchContract(next, contractId, { budgetSource: source }), contractId, (j) => ({ ...j, monthlyCost: undefined }));
+  next = splitBudget(next, contractId);
   return logEvent(next, contractId, by, 'Note', `Budget loaded: ${SOURCE_NAMES[source]}${file ? ` · ${file}` : ''}`);
 }
 
@@ -180,11 +194,11 @@ export function sampleExcelBudget(c: Contract): BudgetTotal {
   };
 }
 
-/** Change a sub-job. A new service brings its HOD; a new share splits the budget again. */
-export function updateSubJob(data: PnlData, contractId: string, subJobId: string, patch: Partial<Pick<SubJob, 'service' | 'hod' | 'revenueShare'>>): PnlData {
+/** Change a sub-job. A new service brings its HOD; a new share or cost splits the budget again. */
+export function updateSubJob(data: PnlData, contractId: string, subJobId: string, patch: Partial<Pick<SubJob, 'service' | 'hod' | 'revenueShare' | 'monthlyCost'>>): PnlData {
   const hod = patch.service && SERVICES.find((x) => x.name === patch.service)?.hod;
   const next = patchJobs(data, contractId, (j) => (j.id === subJobId ? { ...j, ...(hod ? { hod } : {}), ...patch } : j));
-  return patch.revenueShare === undefined ? next : splitBudget(next, contractId);
+  return patch.revenueShare === undefined && patch.monthlyCost === undefined ? next : splitBudget(next, contractId);
 }
 
 export function addSubJob(data: PnlData, contractId: string): PnlData {
@@ -203,11 +217,12 @@ export function removeSubJob(data: PnlData, contractId: string, subJobId: string
 
 // ── Budget approval ───────────────────────────────────────────────────────────
 
+/** One approver after the other: the first HOD gets the request now, the next one when the first has accepted. */
 export function sendBudget(data: PnlData, contractId: string, by: RoleKey): PnlData {
-  const n = jobsOf(data, contractId).length;
-  let next = patchJobs(patchContract(data, contractId, { status: 'Waiting' }), contractId, (j) => ({ ...j, approval: 'Waiting', rejectReason: undefined }));
+  const [first] = approvalOrder(data, contractId);
+  let next = patchJobs(patchContract(data, contractId, { status: 'Waiting' }), contractId, (j) => ({ ...j, approval: j.hod === first ? 'Waiting' : 'Draft', rejectReason: undefined }));
   next = patchVersion(next, contractId, { status: 'Waiting', financeApproval: versionOf(data, contractId)?.needsHeadOfFinance ? 'Pending' : undefined });
-  return logEvent(next, contractId, by, 'Sent', `Sent to ${n} HOD${n === 1 ? '' : 's'} for approval`);
+  return logEvent(next, contractId, by, 'Sent', `Sent to ${ROLE_NAMES[first]} for approval`);
 }
 
 const toDraft = (data: PnlData, contractId: string) => {
@@ -219,6 +234,14 @@ export function recallBudget(data: PnlData, contractId: string, by: RoleKey): Pn
   return logEvent(patchVersion(next, contractId, { status: 'Draft', financeApproval: undefined }), contractId, by, 'Rejected', 'Approval request recalled');
 }
 
+/** When a HOD has accepted all their sub-jobs, the next HOD gets the request. */
+function sendToNext(data: PnlData, contractId: string, by: RoleKey): PnlData {
+  const jobs = jobsOf(data, contractId);
+  const next = jobs.some((j) => j.approval === 'Waiting') ? undefined : jobs.find((j) => j.approval === 'Draft')?.hod;
+  if (!next) return data;
+  return logEvent(patchJobs(data, contractId, (j) => (j.hod === next && j.approval === 'Draft' ? { ...j, approval: 'Waiting' } : j)), contractId, by, 'Sent', `Sent to ${ROLE_NAMES[next]} for approval`);
+}
+
 /** All HODs accepted, and the Head of Finance when one is needed: ready to activate. */
 function readyIfApproved(data: PnlData, contractId: string): PnlData {
   const v = versionOf(data, contractId);
@@ -228,13 +251,17 @@ function readyIfApproved(data: PnlData, contractId: string): PnlData {
 
 export function answerShare(data: PnlData, subJobId: string, answer: 'Approved' | 'Rejected', by: RoleKey, reason?: string): PnlData {
   const job = data.subJobs.find((j) => j.id === subJobId)!;
+  if (job.approval !== 'Waiting') return data;
   const id = job.contractId;
   let next = patchJobs(data, id, (j) => (j.id === subJobId ? { ...j, approval: answer, rejectReason: reason } : j));
   next = logEvent(next, id, by, answer, `Share of ${job.code} ${job.service} ${answer.toLowerCase()} (${job.revenueShare}%)${reason ? `: ${reason}` : ''}`);
-  return answer === 'Rejected' ? toDraft(next, id) : readyIfApproved(next, id);
+  if (answer === 'Approved') return readyIfApproved(sendToNext(next, id, by), id);
+  // It goes back to the commercial team, so nobody else has to answer this version
+  return toDraft(patchJobs(next, id, (j) => (j.approval === 'Waiting' ? { ...j, approval: 'Draft' } : j)), id);
 }
 
 export function answerFinance(data: PnlData, contractId: string, answer: 'Approved' | 'Rejected', by: RoleKey, reason?: string): PnlData {
+  if (!financeTurn(data, contractId)) return data;
   const next = logEvent(patchVersion(data, contractId, { financeApproval: answer }), contractId, by, answer, `Budget with no signed bid ${answer.toLowerCase()} by Head of Finance${reason ? `: ${reason}` : ''}`);
   return answer === 'Rejected' ? toDraft(patchJobs(next, contractId, (j) => ({ ...j, approval: 'Draft' })), contractId) : readyIfApproved(next, contractId);
 }
@@ -324,6 +351,7 @@ export function requestRevision(data: PnlData, contractId: string, subJobId: str
   return logEvent({ ...data, revisions: [...data.revisions, row] }, contractId, by, 'Request', `Budget revision requested: ${formatK(route.over)}${route.aboveLimit ? ' (needs Head of Finance)' : ''}`);
 }
 
+/** Not on any page in release 1: that release only plans the cash. */
 export function requestWorkingCapital(data: PnlData, contractId: string, subJobId: string, amount: number, reason: string, by: RoleKey): PnlData {
   const row = { id: newId('WC'), subJobId, amount, reason, effect: 'Funds the gap. Margin unchanged.', status: 'Pending' as const, steps: steps(...WORKING_CAPITAL_ROUTE) };
   return logEvent({ ...data, workingCapital: [...data.workingCapital, row] }, contractId, by, 'Request', `Extra working capital requested: ${formatK(amount)}`);

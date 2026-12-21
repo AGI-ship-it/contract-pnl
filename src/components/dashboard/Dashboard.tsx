@@ -3,7 +3,7 @@ import { BellRing, ChartColumn, ChevronDown, ChevronRight, CircleCheck, Clipboar
 import { useMemo, useState, type ReactElement } from 'react';
 import { isHod, openAlerts, viewName, visibleContracts, isActive, waitingFor, type WaitingItem } from '../../lib/pnl/access';
 import { METRICS, dashboardTiles, marginByContract, trend, type Metric } from '../../lib/pnl/dashboard';
-import { formatK, formatPercent, monthShort, THOUSAND } from '../../lib/pnl/format';
+import { formatK, formatPercent, monthShort } from '../../lib/pnl/format';
 import { ROLE_NAMES } from '../../lib/pnl/reference';
 import { usePnl } from '../../state/pnlStore';
 import { CommandBar } from '../CommandBar';
@@ -80,7 +80,8 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
   const line = useMemo(() => trend(data, role, metric), [data, role, metric]);
   const margins = useMemo(() => marginByContract(data, role), [data, role]);
 
-  const inWork = visibleContracts(data, role).some(isActive);
+  const contracts = visibleContracts(data, role);
+  const inWork = contracts.some(isActive);
   const below = (pct: number, goal: number) => pct < goal - 0.05;
   const barMax = Math.max(20, ...margins.flatMap((m) => [m.forecastPct, m.targetPct])) * 1.1;
 
@@ -90,15 +91,15 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
         <ToolbarButton icon={<Plus />} onClick={onNew}>New contract</ToolbarButton>
         <ToolbarDivider />
       </CommandBar>
-      <PageHeader title="Dashboard" count={`${isHod(role) ? `Your contracts as ${ROLE_NAMES[role]}` : 'All contracts'} · ${THOUSAND}`} />
+      <PageHeader title="Dashboard" count={`${contracts.length} contract${contracts.length === 1 ? '' : 's'}${isHod(role) ? ` as ${ROLE_NAMES[role]}` : ''}`} />
       <div className={s.page}>
         <section className={s.panel} aria-label="Key figures">
           <div className={s.kpis}>
             {([
               { label: 'Contract value', value: formatK(tiles.value), sub: `${tiles.contracts} contract${tiles.contracts === 1 ? '' : 's'} in delivery`, info: isHod(role) ? 'Your share of the value of contracts in delivery.' : 'Value of every contract in delivery.' },
               { label: 'Actual cost to date', value: formatK(tiles.actualCost), sub: 'Posted from D365 and payroll', info: 'Cost of the months with actuals posted.' },
-              { label: 'Invoiced to date', value: formatK(tiles.invoiced), sub: `Collected ${formatK(tiles.collected)}`, info: 'Invoices sent, from each contract’s days to invoice.' },
-              { label: 'Working capital needed', value: formatK(tiles.workingCapital), sub: 'Lowest cash point, all contracts', tone: tiles.workingCapital > 0.5 ? s.bad : undefined, info: 'The lowest cash point of each contract, added up. Invoices go out the month after the work.' },
+              { label: 'Invoiced to date', value: formatK(tiles.invoiced), sub: `Collected ${formatK(tiles.collected)}`, info: 'Each month is invoiced when it ends.' },
+              { label: 'Working capital needed', value: formatK(tiles.workingCapital), sub: 'Lowest cash point, all contracts', tone: tiles.workingCapital > 0.5 ? s.bad : undefined, info: 'The lowest cash point of each contract, added up: collected minus expenses.' },
               { label: 'Margin to date', value: formatPercent(tiles.toDatePct), sub: `Target ${formatPercent(tiles.targetPct)}`, tone: below(tiles.toDatePct, tiles.targetPct) ? s.bad : s.good, info: 'Margin of the posted months, as a share of the revenue earned.' },
               { label: 'Forecast margin', value: formatPercent(tiles.forecastPct), sub: 'At completion', tone: below(tiles.forecastPct, tiles.targetPct) ? s.bad : s.good, info: 'Actuals plus forecast, over the whole contract.' },
             ] as { label: string; value: string; sub: string; info: string; tone?: string }[]).map((k) => (

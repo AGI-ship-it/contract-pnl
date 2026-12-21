@@ -11,14 +11,14 @@ const share = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0
 export function contractFigures(data: PnlData, role: RoleKey, c: Contract) {
   if (!inDelivery(c)) return null;
   const b = openBook(data, c.id);
-  const rows = viewsFor(data, role, c.id).map((v) => { const p = computePnl(b, v); return { p, bill: computeBilling(b, p) }; });
+  const rows = viewsFor(data, role, c.id).map((v) => { const p = computePnl(b, v); return { p, bill: computeBilling(p) }; });
   const total = (f: (r: (typeof rows)[number]) => number) => sum(rows.map(f));
   const earned = total(({ p }) => sum(p.revenue.slice(0, p.posted)));
   const actualCost = total(({ p }) => sum(p.totalCost.slice(0, p.posted)));
   const revenue = total(({ p }) => p.sums.revenue);
   const cost = total(({ p }) => p.sums.cost);
   const plan = total(({ p }) => p.sums.revenueBudget);
-  const workingCapital = total(({ bill }) => bill.workingCapitalRequired);
+  const workingCapital = total(({ p }) => p.workingCapitalNeeded);
   const behind = share(revenue - cost, revenue) < share(plan - total(({ p }) => p.sums.costBudget), plan) - 0.05;
   return {
     // Behind, but changes to the forecast already close part of the gap

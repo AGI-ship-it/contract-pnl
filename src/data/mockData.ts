@@ -1,5 +1,7 @@
 /** The four sample contracts of the prototype. Invented figures, in AED thousand. */
-import type { BudgetLine, ManpowerRole, PnlData, SubJob, WonBid } from '../types/pnl.ts';
+import { openBook } from '../lib/pnl/calc.ts';
+import { monthAt, round1 } from '../lib/pnl/format.ts';
+import type { BudgetLine, Collection, ManpowerRole, PnlData, SubJob, WonBid } from '../types/pnl.ts';
 import { MORE_BIDS, MORE_SEEDS } from './moreContracts.ts';
 import { postNextMonth } from './postActuals.ts';
 import { DEFAULTS, rolesOf, type Seed, type SeedJob } from './seed.ts';
@@ -80,7 +82,7 @@ export function createMockData(seeds: Seed[] = SEEDS, bids: WonBid[] = WON_BIDS)
     budgetVersions: withBudget.map((s) => ({ id: versionId(s), contractId: s.contract.id, version: 1, status: ['Ready', 'Active', 'Completed'].includes(s.contract.status) ? 'Approved' : 'Waiting', needsHeadOfFinance: false, ...signed(s) })),
     budgetLines: seeds.flatMap((s) => s.jobs.flatMap((j) => Object.entries(j.costs ?? {}).map(([costLine, monthlyAmount]) => ({ subJobId: jobId(s, j), costLine: costLine as BudgetLine['costLine'], monthlyAmount, budgetVersionId: versionId(s) })))),
     manpower: seeds.flatMap((s) => s.jobs.flatMap((j) => rolesOf(j.roles ?? []).map((r): ManpowerRole => ({ subJobId: jobId(s, j), ...r })))),
-    actuals: [], headcounts: [], forecast: [],
+    actuals: [], headcounts: [], forecast: [], collections: [],
     revisions: [{
       id: 'REV-0001', subJobId: 'TFM-27-0012-02', amount: 520, fromMonth: '2027-03-01', reason: 'Chiller parts above budget', effect: 'Above the Commercial limit', status: 'Pending',
       steps: [{ role: 'commercial', status: 'Approved' }, { role: 'headFinance', status: 'Pending' }],
@@ -91,7 +93,18 @@ export function createMockData(seeds: Seed[] = SEEDS, bids: WonBid[] = WON_BIDS)
     log: seeds.flatMap((s) => s.log.map(([timestamp, actor, summary, type], i) => ({ id: `${s.contract.id}-log-${i}`, recordId: s.contract.id, type, actor, timestamp, summary }))),
   };
   for (const s of seeds) for (let i = 0; i < s.posted; i++) data = postNextMonth(data, s.contract.id);
-  return data;
+  return { ...data, collections: lateCollections(data) };
+}
+
+/** Harbour Tower's client has not paid February yet. It is expected in March, on top of the March invoice. */
+export function lateCollections(data: PnlData): Collection[] {
+  const c = data.contracts.find((x) => x.id === 'TFM-27-0012');
+  if (c?.monthsPosted !== 2) return [];
+  const b = openBook(data, c.id);
+  return b.subJobs.flatMap((j) => [
+    { subJobId: j.id, month: monthAt(c, 1), amount: 0 },
+    { subJobId: j.id, month: monthAt(c, 2), amount: round1(b.actual(j.id, 'rev', 1) + b.budget(j.id, 'rev')) },
+  ]);
 }
 
 /** What the app starts with: the prototype's four contracts, one ready to activate, five more in delivery and one completed. */

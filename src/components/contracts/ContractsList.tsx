@@ -3,7 +3,7 @@ import { FileSearch, FileSpreadsheet, Pin, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { exportCsv } from '../../lib/csv';
 import { isHod, visibleContracts } from '../../lib/pnl/access';
-import { formatWholeK, formatPercent, round1, THOUSAND } from '../../lib/pnl/format';
+import { formatWholeK, formatPercent, round1 } from '../../lib/pnl/format';
 import { contractFigures, contractValue } from '../../lib/pnl/list';
 import { ROLE_NAMES } from '../../lib/pnl/reference';
 import { STAGES, stageOf } from '../../lib/pnl/stages';
@@ -62,7 +62,7 @@ export function ContractsList({ onOpen, onNew }: { onOpen: (id: string) => void;
         <ToolbarButton icon={<FileSpreadsheet />} disabled={!rows.length} onClick={exportList}>Export to Excel</ToolbarButton>
         <ToolbarDivider />
       </CommandBar>
-      <PageHeader title="Contracts" count={`${isHod(role) ? `Your sub-jobs as ${ROLE_NAMES[role]}` : 'All contracts'} · ${THOUSAND}`} />
+      <PageHeader title="Contracts" count={`${rows.length} contract${rows.length === 1 ? '' : 's'}${isHod(role) ? ` · Your sub-jobs as ${ROLE_NAMES[role]}` : ''}`} />
       <div className={t.toolbar}>
         <Pills label="View" options={VIEWS.map((v) => ({ ...v, count: all.filter((c) => inView(v.key, c)).length }))} value={view} onChange={setView} />
         <div className={t.tools}><SearchBox aria-label="Search this view" placeholder="Search this view" value={q} onChange={(_, d) => setQ(d.value)} /></div>

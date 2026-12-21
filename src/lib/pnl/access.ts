@@ -1,4 +1,5 @@
 /** Who sees what, and what is waiting for whom. */
+import { financeTurn } from './stages.ts';
 import type { AlertStatus, ApprovalStep, Contract, PnlData, RoleKey, SubJob } from '../../types/pnl.ts';
 import { computeAlerts, computePnl, openBook, type Alert, type Book, type Pnl, type View } from './calc.ts';
 import { formatK, monthLong } from './format.ts';
@@ -63,7 +64,7 @@ export function waitingFor(data: PnlData, role: RoleKey): WaitingItem[] {
     const noBid = data.budgetVersions.filter((v) => v.contractId === contract.id && v.financeApproval === 'Pending');
     return [
       ...data.subJobs.filter((j) => mine(j.id) && j.approval === 'Waiting' && j.hod === role).map((j) => item('budget', j.id, `Accept budget and margin: ${j.id}`)),
-      ...(role === 'headFinance' && contract.status === 'Waiting' ? noBid : []).map((v) => item('budget', v.id, `Approve a budget with no signed bid: ${contract.id}`)),
+      ...(role === 'headFinance' && contract.status === 'Waiting' && financeTurn(data, contract.id) ? noBid : []).map((v) => item('budget', v.id, `Approve a budget with no signed bid: ${contract.id}`)),
       ...data.workingCapital.filter((r) => mine(r.subJobId) && isNext(r)).map((r) => item('workingCapital', r.id, `Working capital ${formatK(r.amount)}`)),
       ...data.staff.filter((r) => mine(r.subJobId) && isNext(r)).map((r) => item('staff', r.id, `Extra staff ${formatK(r.headcount * r.costPerHead)}`)),
       ...data.revisions.filter((r) => mine(r.subJobId) && isNext(r)).map((r) => item('revision', r.id, `Budget revision ${formatK(r.amount)}`)),

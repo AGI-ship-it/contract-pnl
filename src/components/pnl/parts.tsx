@@ -2,7 +2,7 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Option, Radio, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ChevronDown, ChevronRight, CircleCheck, Info, Paperclip, TriangleAlert, X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
-import { formatK, formatNumber } from '../../lib/pnl/format';
+import { formatExact, formatK, formatNumber } from '../../lib/pnl/format';
 
 export const useParts = makeStyles({
   // Boxes on the page
@@ -143,8 +143,10 @@ export function Pick<K extends string>({ label, field, value, options, onChange,
 }
 
 /** Over or under budget. Higher is good for revenue and margin, bad for cost. */
-export function Diff({ value, goodWhenUp, className }: { value: number; goodWhenUp?: boolean; className?: string }) {
+/** `exact` shows one decimal, so the figures add up when people check them */
+export function Diff({ value, goodWhenUp, className, exact }: { value: number; goodWhenUp?: boolean; className?: string; exact?: boolean }) {
+  const least = exact ? 0.05 : 0.5;
   const good = goodWhenUp ? value : -value;
-  return <td className={cx('n', className, good < -0.5 ? 'bad' : good > 0.5 ? 'good' : 'soft')}>{Math.abs(value) < 0.5 ? '–' : `${value > 0 ? '+' : ''}${formatNumber(value)}`}</td>;
+  return <td className={cx('n', className, good < -least ? 'bad' : good > least ? 'good' : 'soft')}>{Math.abs(value) < least ? '–' : `${value > 0 ? '+' : ''}${(exact ? formatExact : formatNumber)(value)}`}</td>;
 }
 export const signedK = (v: number) => `${v > 0 ? '+' : ''}${formatK(v)}`;

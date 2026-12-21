@@ -84,7 +84,7 @@ export function NumberField({ value, onCommit, label, width = 92, plain, changed
 
   return (
     <span className={mergeClasses(s.wrap, plain && s.plain, changed && s.changed)} style={plain ? undefined : { width }}>
-      <input className={s.input} inputMode="decimal" aria-label={label} title="Click to type, or drag left or right" value={text ?? String(shown)}
+      <input className={s.input} inputMode="decimal" aria-label={label} title="Click to type, or drag left or right" value={text ?? shown.toLocaleString('en-US')}
         onChange={(e) => setText(e.target.value)} onFocus={(e) => e.currentTarget.select()} onBlur={() => commit(text)} onKeyDown={onKeyDown}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; setDelta(null); setText(null); }} />
       {!plain && <span className={s.unit} aria-hidden>K</span>}

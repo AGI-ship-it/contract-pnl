@@ -1,134 +1,168 @@
-import { Button, Field, Input } from '@fluentui/react-components';
-import { ReceiptText, Wallet } from 'lucide-react';
+import { Button, Input } from '@fluentui/react-components';
+import { Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { isHod } from '../../lib/pnl/access';
-import { askGap, explainGap, gapOf, updateContract } from '../../lib/pnl/actions';
-import { computeBilling, computePnl, openBook } from '../../lib/pnl/calc';
-import { formatK, formatNumber, formatWholeK, monthAt, monthLong, monthShort, sum, THOUSAND } from '../../lib/pnl/format';
+import { askGap, explainGap, gapOf } from '../../lib/pnl/actions';
+import { computeBilling, computePnl, openBook, subJobIds } from '../../lib/pnl/calc';
+import { setCollection } from '../../lib/pnl/forecast';
+import { formatExact, formatK, formatNumber, formatWholeK, monthAt, monthLong, monthShort, THOUSAND } from '../../lib/pnl/format';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
-import { EmptyState } from '../EmptyState';
+import { InfoTip } from '../pnl/InfoTip';
 import { KeyFigures } from '../pnl/KeyFigures';
-import { RequestTable } from '../pnl/RequestTable';
-import { Notice, cx, useParts } from '../pnl/parts';
-import { Chip, type Tone } from '../ui';
+import { NumberField } from '../pnl/NumberField';
+import { Diff, Notice, cx, useParts } from '../pnl/parts';
+import { Chip, Toggle } from '../ui';
 import { CashChart } from './CashChart';
 import type { TabProps } from './Delivery';
-import { WorkingCapitalDialog } from './requestDialogs';
+import { MonthStrip } from './MonthStrip';
+import { MonthTable } from './MonthTable';
 
-const OVERDUE_DAYS = 90;
-const INVOICES_SHOWN = 5;
+type Mode = 'year' | 'month';
 
 /** A number saved when the field is left */
-function SmallNumber({ label, value, disabled, max, onSave }: { label: string; value: number; disabled?: boolean; max?: number; onSave: (v: number) => void }) {
+function SmallNumber({ label, value, onSave }: { label: string; value: number; onSave: (v: number) => void }) {
   const [text, setText] = useState<string | null>(null);
   const notify = useNotify();
   const leave = () => {
     const v = Number(text);
     if (text !== null && Number(text) !== value) {
-      if (text.trim() !== '' && v >= 0 && (!max || v <= max)) onSave(v);
-      else notify(max ? `Type a number from 0 to ${max}.` : `Type an amount of 0 or more, in ${THOUSAND}.`, undefined, { intent: 'warning' });
+      if (text.trim() !== '' && v >= 0) onSave(v);
+      else notify(`Type an amount of 0 or more, in ${THOUSAND}.`, undefined, { intent: 'warning' });
     }
     setText(null);
   };
-  return <Input aria-label={label} inputMode="decimal" style={{ width: 110 }} disabled={disabled} value={text ?? String(value)} onChange={(_, d) => setText(d.value)} onBlur={leave} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+  return <Input aria-label={label} inputMode="decimal" style={{ width: 110 }} value={text ?? String(value)} onChange={(_, d) => setText(d.value)} onBlur={leave} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 
+/** Plan the cash like the P&L: what the client pays against the expenses, and the working capital that is missing. */
 export function BillingTab({ contract: c, view, picker }: TabProps) {
   const s = useParts();
   const { data, role, update } = usePnl();
   const notify = useNotify();
-  const [asking, setAsking] = useState(false);
   const b = openBook(data, c.id);
   const p = computePnl(b, view);
-  const bill = computeBilling(b, p);
+  const bill = computeBilling(p);
+  const { n, posted } = p;
+  const [mode, setMode] = useState<Mode>('year');
+  const [picked, setPicked] = useState<number | null>(null);
+  // Without a choice the page follows the first month that is still open
+  const month = picked ?? Math.min(posted, n - 1);
   const cap = b.approvedWorkingCapital;
-  const extra = Math.max(0, bill.peakCashNeed - cap);
-  const posted = c.monthsPosted;
-  const at = (m: number) => monthAt(c, m);
-  const terms = role === 'commercial' || role === 'finance';
+  const need = p.workingCapitalNeeded;
+  const over = need > cap + 0.5;
   const active = c.status === 'Active';
+  const canEdit = active && posted < n;
   const hod = isHod(role);
-  const ids = view === 'all' ? b.subJobs.map((j) => j.id) : [view];
   const gap = gapOf(data, c.id);
+  const at = (m: number) => monthShort(monthAt(c, m));
+  const changed = (m: number) => m >= posted && subJobIds(b, view).some((id) => b.collection(id, m) !== undefined);
+  const edit = (m: number, v: number) => update((d) => setCollection(d, c.id, view, m, v));
+  const added = (m: number) => (m ? p.capitalRequired[m - 1] : 0);
 
-  const invoices = bill.invoices.filter((i) => i.m < posted).reverse().slice(0, INVOICES_SHOWN).map((i) => {
-    const status: [string, Tone] = i.paid ? ['Collected', 'good'] : !i.sent ? ['Draft for HOD review', 'neutral'] : (posted - i.sentAt) * 30 > OVERDUE_DAYS ? ['Overdue', 'bad'] : ['Sent to client', 'warn'];
-    return { ...i, status };
-  });
-  const cashRows: [string, number[], signed?: boolean][] = [['Invoice plan', p.revenueBudget], ['Earned and forecast', p.revenue], ['Collected and expected', bill.collected], ['Cost paid', bill.paidOut], ['Net cash this month', bill.collected.map((v, m) => v - bill.paidOut[m]), true], ['Cash position built up', bill.accCash, true]];
+  const yearView = (
+    <>
+      <section className={s.box} aria-label="Cash by month">
+        <h3 className={s.title}>Cash by month</h3>
+        <MonthTable contract={c} label="Cash by month" posted={posted} rows={[
+          { name: 'Invoice plan', values: p.invoicePlan },
+          { name: 'Collected', values: p.collected, onEdit: canEdit ? edit : undefined, changed },
+          { name: 'Expenses incurred', values: p.totalCost },
+          { name: 'Net cash this month', values: p.netCash, cls: 'tot', signed: true },
+          { name: 'Carried over from last month', values: p.balance.map((_, m) => p.balance[m - 1] ?? 0), running: true, signed: true },
+          { name: 'Working capital added', values: p.balance.map((_, m) => added(m)) },
+          { name: 'Cash at month end', values: p.balance, cls: 'tot', running: true, signed: true },
+          { name: 'Working capital required', values: p.capitalRequired, need: true },
+        ]} />
+        <p className={s.muted}>Each month is invoiced for the contract amount and collected at the end of that month. Type another amount in Collected if the client pays less, more or later. A shortage is covered with working capital in the next month.</p>
+      </section>
+      <section className={s.box} aria-label="Cash position over the contract">
+        <span className={s.row}><h3 className={s.title}>Cash position over the contract</h3><InfoTip inline label="Cash position">Collected minus expenses, added up from the first month, before any working capital is added. Below zero means the contract needs working capital.</InfoTip></span>
+        <CashChart values={p.accCash} cap={cap} posted={posted} months={p.revenue.map((_, m) => at(m))} />
+        {need < 0.5 ? <Notice tone="good"><b>Collections cover the expenses in every month. No working capital required.</b></Notice>
+          : <Notice tone={over ? 'bad' : 'warn'}><span><b>Working capital required: {formatK(need)}.</b> Cash is lowest in {monthLong(monthAt(c, p.lowestCashAt))}. {over ? `That is ${formatK(need - cap)} above the approved ${formatK(cap)}.` : `Within the approved ${formatK(cap)}.`}</span></Notice>}
+      </section>
+    </>
+  );
+
+  const isActual = month < posted;
+  const required = p.capitalRequired[month];
+  const before = p.balance[month - 1] ?? 0;
+  const next = month < n - 1 ? monthLong(monthAt(c, month + 1)) : 'the month after the contract ends';
+  const line = (name: string, budget: number, value: number, o: { up?: boolean; cls?: string; edit?: boolean } = {}) => (
+    <tr className={o.cls}>
+      <td>{name}</td><td className="n">{formatExact(budget)}</td>
+      <td className="n">{o.edit && canEdit && !isActual ? <NumberField value={value} changed={changed(month)} label={`${name}, ${monthLong(monthAt(c, month))}`} onCommit={(v) => edit(month, v)} /> : formatExact(value)}</td>
+      <Diff exact value={value - budget} goodWhenUp={o.up} />
+    </tr>
+  );
+  const monthView = (
+    <>
+      <MonthStrip posted={posted} value={month} onChange={setPicked} cards={p.balance.map((v, m) => {
+        const short = p.capitalRequired[m] > 0.5;
+        return {
+          name: at(m), kind: m < posted ? 'Actual' : 'Forecast', badge: formatNumber(v), tone: short ? 'bad' : m < posted || changed(m) ? 'good' : 'plan',
+          about: short ? `working capital required ${formatK(p.capitalRequired[m])}` : `cash at month end ${formatK(v)}`,
+        };
+      })} />
+      <div className={s.two}>
+        <section className={s.box} aria-label={`Cash in ${monthLong(monthAt(c, month))}`}>
+          <span className={s.row}><h3 className={s.title}>{monthLong(monthAt(c, month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip></span>
+          <table className={s.table}>
+            <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">{isActual ? 'Actual' : 'Forecast'}</th><th className="n">Difference</th></tr></thead>
+            <tbody>
+              {line(isActual ? 'Collected' : 'Expected collection', p.invoicePlan[month], p.collected[month], { up: true, edit: true })}
+              {line(isActual ? 'Actual expenses incurred' : 'Expected expenses', p.totalBudget[month], p.totalCost[month])}
+              {line('Net cash this month', p.invoicePlan[month] - p.totalBudget[month], p.netCash[month], { up: true, cls: 'tot' })}
+            </tbody>
+          </table>
+          <p className={s.muted}>Budget is the invoice plan and the cost budget of the month.</p>
+        </section>
+        <section className={s.box} aria-label="Working capital">
+          <h3 className={s.title}>Working capital</h3>
+          <table className={s.table}><tbody>
+            <tr><td>Carried over from last month</td><td className={cx('n', before < -0.05 && 'bad')}>{formatExact(before)}</td></tr>
+            <tr><td>Working capital added</td><td className="n">{formatExact(added(month))}</td></tr>
+            <tr><td>Net cash this month</td><td className={cx('n', p.netCash[month] < -0.05 && 'bad')}>{formatExact(p.netCash[month])}</td></tr>
+            <tr className="tot"><td>Cash at month end</td><td className={cx('n', required > 0.05 ? 'bad' : 'good')}>{formatExact(p.balance[month])}</td></tr>
+          </tbody></table>
+          {required > 0.05 ? <Notice tone="bad"><span><b>Working capital required: {formatK(required)}.</b> Add it in {next}.</span></Notice>
+            : <Notice tone="good"><span><b>Extra cash: {formatK(p.balance[month])}.</b> No working capital required.</span></Notice>}
+        </section>
+      </div>
+    </>
+  );
 
   return (
     <div className={s.stack}>
       <div className={s.between}>
-        <div className={s.row}>{picker}<span className={s.muted}>{posted ? `${monthShort(at(0))} to ${monthShort(at(posted - 1))} posted` : 'No actuals posted yet'} · {THOUSAND}</span></div>
-        <KeyFigures title="Billing and cash figures" icon={<Wallet size={16} />} summary={`${formatWholeK(bill.receivables)} to collect`} flagged={['above the cap', 'above the cap']} items={[
-          { label: 'Invoiced', value: formatWholeK(bill.invoicedToDate) },
+        <span className={s.row}>{picker}<Toggle label="View" value={mode} onChange={setMode} options={[{ key: 'year' as Mode, label: 'Full year' }, { key: 'month' as Mode, label: 'Month' }]} /></span>
+        <KeyFigures title="Billing and cash figures" icon={<Wallet size={16} />} summary={need > 0.5 ? `working capital required ${formatWholeK(need)}` : 'no working capital required'} flagged={['alert', 'alerts']} items={[
+          { label: 'Invoiced', value: formatWholeK(bill.invoicedToDate), info: 'The months posted so far.' },
           { label: 'Collected', value: formatWholeK(bill.collectedToDate) },
-          { label: 'To collect', value: formatWholeK(bill.receivables), info: `Receivables, expected within ${c.daysToCollect} days.` },
-          { label: 'Not invoiced', value: formatWholeK(bill.wip), info: 'Work in progress: earned but not invoiced yet.' },
-          { label: 'Working capital', value: formatWholeK(bill.workingCapitalRequired), tone: bill.workingCapitalRequired > cap ? 'bad' : undefined, status: bill.workingCapitalRequired > cap ? 'above the cap' : 'within the cap', info: `Required now: work in progress + receivables − payables of ${formatK(bill.payables)}. The cap is ${formatK(cap)}.` },
-          { label: 'Peak cash', value: formatWholeK(bill.peakCashNeed), tone: extra ? 'bad' : undefined, status: extra ? 'above the cap' : 'within the cap', info: `The most cash this contract needs at one time. ${extra ? `${formatK(extra)} above the cap` : 'Within the cap'}. With this contract’s own days to invoice and collect. The P&L tab assumes invoices one month after the work, so the two differ.` },
+          { label: 'Still to collect', value: formatWholeK(bill.toCollect) },
+          { label: 'Working capital required', value: need > 0.5 ? formatWholeK(need) : 'None', sub: need > 0.5 ? at(p.lowestCashAt) : '', tone: over ? 'bad' : undefined, status: over ? 'above the approved amount' : 'within the approved amount', info: `The most this contract needs at one time. Approved: ${formatK(cap)}.` },
         ]} />
       </div>
-      <div className={s.two}>
-        <section className={s.box} aria-label="Cash position over the contract">
-          <h3 className={s.title}>Cash position over the contract</h3>
-          <CashChart values={bill.accCash} cap={cap} posted={posted} months={p.revenue.map((_, m) => monthShort(at(m)))} />
-          <div className={s.row}>
-            <Field label="Days to invoice"><SmallNumber label="Days to invoice" max={240} value={c.daysToInvoice} disabled={!terms} onSave={(daysToInvoice) => update((d) => updateContract(d, c.id, { daysToInvoice }))} /></Field>
-            <Field label="Days to collect"><SmallNumber label="Days to collect" max={240} value={c.daysToCollect} disabled={!terms} onSave={(daysToCollect) => update((d) => updateContract(d, c.id, { daysToCollect }))} /></Field>
-            <Field label="Working capital injection cap"><Input disabled value={formatNumber(cap)} style={{ width: 160 }} /></Field>
-          </div>
-          {active && (extra > 0 ? (
-            <Notice tone="bad" action={hod && view !== 'all' && <Button size="small" onClick={() => setAsking(true)}>Request extra working capital</Button>}>
-              <span><b>Peak need of {formatK(bill.peakCashNeed)} is above the cap by {formatK(extra)}.</b> Invoice within {Math.max(0, c.daysToInvoice - 7)} days and collect within {Math.max(30, c.daysToCollect - 30)} days, phase cost, or ask for an injection.</span>
-            </Notice>
-          ) : <Notice tone="good"><b>Peak need of {formatK(bill.peakCashNeed)} stays within the cap.</b></Notice>)}
-        </section>
-        <section className={s.box} aria-label="Revenue gap">
-          <h3 className={s.title}>Revenue gap {gap ? `in ${monthLong(gap.month)}` : 'this month'}</h3>
-          {!gap ? <p className={s.muted}>Post a month of actuals to see this.</p> : gap.total < 0.5 ? <Notice tone="good"><b>Billed at full contract value.</b></Notice> : (
-            <>
-              <p className={s.text}><b>Billed {formatNumber(gap.billed)} against {formatNumber(gap.plan)}</b> · gap {formatNumber(gap.total)} · whole contract</p>
-              <table className={s.table}><tbody>
-                {([['Service deductions', 'deductions'], ['Credit notes', 'creditNotes']] as const).map(([name, key]) => (
-                  <tr key={key}><td>{name}</td><td className="n">{hod && active ? <SmallNumber label={name} value={gap[key]} onSave={(v) => update((d) => explainGap(d, c.id, gap.month, { [key]: v }, role))} /> : formatNumber(gap[key])}</td></tr>
-                ))}
-                <tr className="tot"><td>Not yet explained</td><td className={cx('n', gap.unexplained > 0.05 ? 'bad' : 'good')}>{formatNumber(gap.unexplained)}</td></tr>
-              </tbody></table>
-              {gap.unexplained <= 0.05 ? <p className={cx(s.text, s.good)}>Gap explained.</p>
-                : hod ? <p className={s.muted}>Fill in the deductions and credit notes to explain the gap.</p>
-                : gap.asked ? <p className={s.muted}>Asked the HOD to explain.</p>
-                : active && <div><Button appearance="primary" onClick={() => { update((d) => askGap(d, c.id, gap.month, role)); notify('Sent to the HOD'); }}>Ask the HOD to explain</Button></div>}
-            </>
-          )}
-        </section>
-      </div>
-      <section className={s.box} aria-label="Invoices and expected collections">
-        <h3 className={s.title}>Invoices and expected collections</h3>
-        {invoices.length === 0 ? <EmptyState size="sm" icon={ReceiptText} title="No invoices yet">Invoices appear once the first month is posted.</EmptyState> : (
-          <table className={s.table}>
-            <thead><tr><th>Invoice</th><th>Month</th><th className="n">Amount</th><th>Status</th><th>Expected receipt</th></tr></thead>
-            <tbody>{invoices.map((i) => <tr key={i.m}><td>INV-{c.id}-{String(i.m + 1).padStart(2, '0')}</td><td>{monthLong(at(i.m))}</td><td className="n">{formatNumber(i.amount)}</td><td><Chip tone={i.status[1]}>{i.status[0]}</Chip></td><td>{i.paid ? 'Received' : monthLong(at(Math.floor(i.paidAt)))}</td></tr>)}</tbody>
-          </table>
+      {mode === 'year' ? yearView : monthView}
+      <section className={s.box} aria-label="Revenue gap">
+        <h3 className={s.title}>Revenue gap {gap ? `in ${monthLong(gap.month)}` : 'this month'}</h3>
+        {!gap ? <p className={s.muted}>Post a month of actuals to see this.</p> : gap.total < 0.5 ? <Notice tone="good"><b>Billed at full contract value.</b></Notice> : (
+          <>
+            <p className={s.text}><b>Billed {formatNumber(gap.billed)} against {formatNumber(gap.plan)}</b> · gap {formatNumber(gap.total)} · whole contract</p>
+            <table className={s.table}><tbody>
+              {([['Service deductions', 'deductions'], ['Credit notes', 'creditNotes']] as const).map(([name, key]) => (
+                <tr key={key}><td>{name}</td><td className="n">{hod && active ? <SmallNumber label={name} value={gap[key]} onSave={(v) => update((d) => explainGap(d, c.id, gap.month, { [key]: v }, role))} /> : formatNumber(gap[key])}</td></tr>
+              ))}
+              <tr className="tot"><td>Not yet explained</td><td className={cx('n', gap.unexplained > 0.05 ? 'bad' : 'good')}>{formatNumber(gap.unexplained)}</td></tr>
+            </tbody></table>
+            {gap.unexplained <= 0.05 ? <p className={cx(s.text, s.good)}>Gap explained.</p>
+              : hod ? <p className={s.muted}>Fill in the deductions and credit notes to explain the gap.</p>
+              : gap.asked ? <p className={s.muted}>Asked the HOD to explain.</p>
+              : active && <div><Button appearance="primary" onClick={() => { update((d) => askGap(d, c.id, gap.month, role)); notify('Sent to the HOD'); }}>Ask the HOD to explain</Button></div>}
+          </>
         )}
       </section>
-      <section className={s.box} aria-label="Cash by month">
-        <h3 className={s.title}>Cash by month</h3>
-        <div className={s.scroll}>
-          <table className={s.table}>
-            <thead><tr><th>Line</th>{p.revenue.map((_, m) => <th key={m} className="n">{monthShort(at(m))}<small>{m < posted ? 'Actual' : 'Forecast'}</small></th>)}<th className="n">Total</th></tr></thead>
-            <tbody>{cashRows.map(([name, v, signed], i) => <tr key={name} className={signed ? 'tot' : undefined}><td style={{ whiteSpace: 'nowrap' }}>{name}</td>{v.map((x, m) => <td key={m} className={cx('n', signed && x < -0.05 && 'bad')}>{formatNumber(x)}</td>)}<td className="n"><b>{i === cashRows.length - 1 ? '' : formatNumber(sum(v))}</b></td></tr>)}</tbody>
-          </table>
-        </div>
-        <p className={s.muted}>Invoices go out {c.daysToInvoice} days after the month and are collected {c.daysToCollect} days later. Suppliers (material and subcontractors) are paid 60 days later.</p>
-      </section>
-      <section className={s.box} aria-label="Working capital requests">
-        <div className={s.between}><h3 className={s.title}>Working capital requests</h3>{hod && active && <Button onClick={() => setAsking(true)}>Request extra working capital</Button>}</div>
-        <RequestTable kind="workingCapital" subJobIds={ids} />
-      </section>
-      {asking && <WorkingCapitalDialog contract={c} subJobId={view} onClose={() => setAsking(false)} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 /**
  * Every calculation in docs/formulas.md, as plain functions. Amounts in AED thousand.
- * Month indexes run from 0 to months - 1. Checked against the reference prototype in tests/.
+ * Month indexes run from 0 to months - 1. The P&L is checked against the reference prototype in tests/.
+ * Cash follows the rules agreed on 21 December 2026 instead (section 4).
  */
 import type { Contract, CostLineKey, LineKey, PnlData, RoleKey, SubJob } from '../../types/pnl.ts';
 import { formatK, formatPercent, monthAt, monthIndex, monthLong, round1, sum } from './format.ts';
@@ -23,6 +24,8 @@ export interface Book {
   actual: (subJobId: string, line: LineKey, m: number) => number;
   /** Forecast typed by a user, if any */
   manual: (subJobId: string, line: LineKey, m: number) => number | undefined;
+  /** Collection typed by a user, if any */
+  collection: (subJobId: string, m: number) => number | undefined;
   /** Cost a month of the approved extra staff in month `m` */
   extraStaff: (subJobId: string, m: number) => number;
   revisions: { subJobId: string; amount: number; from: number }[];
@@ -49,6 +52,8 @@ export function openBook(data: PnlData, contractId: string): Book {
     new Map(rows.filter((r) => ids.has(r.subJobId)).map((r) => [at(r.subJobId, r.line, monthIndex(contract, r.month)), r.amount]));
   const actuals = index(data.actuals);
   const manual = index(data.forecast);
+  // Data saved before collections existed has none
+  const collections = new Map((data.collections ?? []).filter((r) => ids.has(r.subJobId)).map((r) => [at(r.subJobId, 'col', monthIndex(contract, r.month)), r.amount]));
   const staff = data.staff.filter((r) => ids.has(r.subJobId) && r.status === 'Approved');
 
   return {
@@ -56,6 +61,7 @@ export function openBook(data: PnlData, contractId: string): Book {
     budget: (j, l) => budget.get(at(j, l)) ?? 0,
     actual: (j, l, m) => actuals.get(at(j, l, m)) ?? 0,
     manual: (j, l, m) => manual.get(at(j, l, m)),
+    collection: (j, m) => collections.get(at(j, 'col', m)),
     extraStaff: (j, m) => sum(staff.filter((r) => r.subJobId === j && m >= monthIndex(contract, r.fromMonth)).map((r) => r.headcount * r.costPerHead)),
     revisions: data.revisions.filter((r) => ids.has(r.subJobId) && r.status === 'Approved')
       .map((r) => ({ subJobId: r.subJobId, amount: r.amount, from: monthIndex(contract, r.fromMonth) })),
@@ -131,15 +137,25 @@ export interface Pnl {
   gapAtEnd: number;
   /** Forecast cost minus cost budget */
   overBudget: number;
-  // Cash, with invoices one month after the work. One extra column: "After the end".
-  invoiced: number[];
+  // Cash: what the client pays against the expenses of the month
+  /** What is invoiced each month: the contract amount from the budget */
+  invoicePlan: number[];
+  /** Collected, and expected for the months left */
+  collected: number[];
+  /** Collected minus the expenses of the month */
   netCash: number[];
+  /** Net cash added up, with no working capital added */
   accCash: number[];
+  /** What is left at the end of a month when every shortage is covered in the next month */
+  balance: number[];
+  /** The shortage at the end of a month: what to add in the next month */
+  capitalRequired: number[];
+  /** Working capital needed over the whole contract */
   workingCapitalNeeded: number;
-  /** Month index of the lowest cash point; `n` is "After the end" */
+  /** Month index of the lowest cash point */
   lowestCashAt: number;
+  /** Cash left at the end as a share of what is collected */
   cashMarginPct: number;
-  cashMarginLatePct: number;
 }
 
 const pct = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0);
@@ -171,10 +187,16 @@ export function computePnl(b: Book, view: View = 'all'): Pnl {
     return { ...d, values, budget, overToDate: sum(values.slice(0, posted)) - sum(budget.slice(0, posted)), over: sum(values) - sum(budget) };
   });
 
-  const invoiced = [0, ...revenue];
-  const netCash = invoiced.map((v, m) => v - (totalCost[m] ?? 0));
+  const invoicePlan = revenueBudget;
+  // Paid in full at the end of the month: what was billed in a posted month, the plan in the months left
+  const collected = row((id, m) => b.collection(id, m) ?? (m < posted ? valueAt(b, id, 'rev', m) : b.budget(id, 'rev')));
+  const netCash = collected.map((v, m) => v - totalCost[m]);
   const accCash = running(netCash);
   const lowest = Math.min(0, ...accCash);
+  const balance: number[] = [];
+  // A shortage is covered in the next month, so that month starts from zero
+  netCash.forEach((v, m) => balance.push(Math.max(0, balance[m - 1] ?? 0) + v));
+  const capitalRequired = balance.map((v) => Math.max(0, -v));
 
   const sums = { revenue: sum(revenue), revenueBudget: sum(revenueBudget), cost: sum(totalCost), costBudget: sum(totalBudget) };
   const earned = sum(revenue.slice(0, posted));
@@ -185,63 +207,27 @@ export function computePnl(b: Book, view: View = 'all'): Pnl {
     toDatePct: earned ? pct(accMargin[posted - 1], earned) : null,
     gapAtEnd: accMargin[n - 1] - accMarginBudget[n - 1],
     overBudget: sums.cost - sums.costBudget,
-    invoiced, netCash, accCash,
+    invoicePlan, collected, netCash, accCash, balance, capitalRequired,
     workingCapitalNeeded: Math.abs(lowest),
     lowestCashAt: accCash.indexOf(lowest),
-    cashMarginPct: pct(sum(netCash.slice(0, n)), sums.revenue),
-    cashMarginLatePct: pct(accCash[n], sums.revenue),
+    cashMarginPct: pct(accCash[n - 1], sum(collected)),
   };
 }
 
-// ── 4. Billing and cash tab: the contract's own invoice and collection days ───
-
-/** Suppliers (material and subcontractors) are paid this many months later. */
-const SUPPLIER_MONTHS = 2;
+// ── 4. Billing and cash ───────────────────────────────────────────────────────
 
 export interface Billing {
   invoicedToDate: number;
   collectedToDate: number;
-  receivables: number;
-  /** Earned, not invoiced */
-  wip: number;
-  payables: number;
-  /** WIP + receivables − payables */
-  workingCapitalRequired: number;
-  collected: number[];
-  paidOut: number[];
-  accCash: number[];
-  peakCashNeed: number;
-  invoices: { m: number; amount: number; sentAt: number; paidAt: number; sent: boolean; paid: boolean }[];
+  /** Invoiced and not paid yet */
+  toCollect: number;
 }
 
-export function computeBilling(b: Book, pnl: Pnl): Billing {
-  const { n, posted } = b;
-  const toInvoice = b.contract.daysToInvoice / 30;
-  const toCollect = b.contract.daysToCollect / 30;
-  const reached = (at: number) => at <= posted + 1e-9;
-
-  const invoices = pnl.revenue.map((amount, m) => {
-    const sentAt = m + 1 + toInvoice;
-    const paidAt = sentAt + toCollect;
-    return { m, amount, sentAt, paidAt, sent: m < posted && reached(sentAt), paid: m < posted && reached(paidAt) };
-  });
-  const invoicedToDate = sum(invoices.filter((i) => i.sent).map((i) => i.amount));
-  const collectedToDate = sum(invoices.filter((i) => i.paid).map((i) => i.amount));
-  const earned = sum(pnl.revenue.slice(0, posted));
-  const suppliers = (m: number) => pnl.cost.sub[m] + pnl.cost.mat[m];
-  const payables = sum([posted - 1, posted - 2].filter((m) => m >= 0).map(suppliers));
-  const receivables = invoicedToDate - collectedToDate;
-  const wip = earned - invoicedToDate;
-
-  const collected: number[] = Array(n).fill(0);
-  // Money due after the contract ends is shown in its last month
-  for (const i of invoices) collected[Math.min(n - 1, Math.floor(i.paidAt + 1e-9))] += i.amount;
-  const paidOut = pnl.totalCost.map((v, m) => v - suppliers(m) + (m >= SUPPLIER_MONTHS ? suppliers(m - SUPPLIER_MONTHS) : 0));
-  const accCash = running(collected.map((v, m) => v - paidOut[m]));
-  return {
-    invoicedToDate, collectedToDate, receivables, wip, payables, workingCapitalRequired: wip + receivables - payables,
-    collected, paidOut, accCash, peakCashNeed: Math.abs(Math.min(0, ...accCash)), invoices,
-  };
+/** Where the months posted stand with the client. Each month is invoiced when it ends. */
+export function computeBilling(pnl: Pnl): Billing {
+  const invoicedToDate = sum(pnl.revenue.slice(0, pnl.posted));
+  const collectedToDate = sum(pnl.collected.slice(0, pnl.posted));
+  return { invoicedToDate, collectedToDate, toCollect: Math.max(0, invoicedToDate - collectedToDate) };
 }
 
 // ── 5. Alerts ─────────────────────────────────────────────────────────────────
@@ -271,10 +257,10 @@ export function computeAlerts(b: Book, pnl: Pnl): Alert[] {
   const approved = b.approvedWorkingCapital;
   const extra = pnl.workingCapitalNeeded - approved;
   if (extra > NOISE) {
-    const when = pnl.lowestCashAt < pnl.n ? monthLong(monthAt(b.contract, pnl.lowestCashAt)) : 'the late collection month';
+    const when = monthLong(monthAt(b.contract, pnl.lowestCashAt));
     alerts.push({
       kind: 'workingCapital', title: 'You need extra working capital', amount: pnl.workingCapitalNeeded,
-      text: `Cash is ${formatK(pnl.workingCapitalNeeded)} short at its lowest point, in ${when}. Approved working capital is ${formatK(approved)}, so you need ${formatK(extra)} more. Address it in the next months: bring cost down or invoice faster.`,
+      text: `Cash is ${formatK(pnl.workingCapitalNeeded)} short at its lowest point, in ${when}. Approved working capital is ${formatK(approved)}, so you need ${formatK(extra)} more. Address it in the next months: bring cost down or collect faster.`,
     });
   }
   return alerts;

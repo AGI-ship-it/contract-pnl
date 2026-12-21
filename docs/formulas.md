@@ -2,12 +2,13 @@
 
 All amounts in AED thousand. `n` = contract months. `cl` = months posted (actuals). Month index `m` runs 0 … n-1. A view is one sub-job, or the parent contract (sum of all sub-jobs).
 
-The JavaScript in `reference/pnl-prototype.html` is the reference: functions `pl`, `sheetCalc`, `twoAlerts`, `fcv`, `revRun`.
+The JavaScript in `reference/pnl-prototype.html` is the reference for everything except cash (section 4): functions `pl`, `sheetCalc`, `twoAlerts`, `fcv`, `revRun`.
 
 ## 1. Budget
 - **Revenue budget a month** (per sub-job) = Contract value ÷ n × Revenue share %
 - **Salaries budget a month** = Σ over roles (Headcount × Cost per head)
 - **Other cost lines budget a month** = Budget line monthly amount
+- **Cost a month typed for a sub-job** replaces its share of the budget: every line goes up or down in proportion until they add up to it.
 - **Approved revision** adds to the cost budget: amount ÷ (n − from month), for each month from "from month" on.
 - **Total budget cost a month** = Σ cost line budgets + approved revisions
 - **Budgeted margin a month** = Revenue budget − Total budget cost
@@ -19,6 +20,7 @@ For each cost line and month:
 - Else → **run rate** = average of the posted actuals for that line.
   - For salaries, add approved extra staff: + Σ (Number × Cost per head) for requests starting on or before `m`, minus those already in the run rate.
   - With no posted months, the run rate is the budget.
+  - Example: budget 325 a month for 24 months = 7,800. January comes in at 320.5. Months left: 320.5 × 23 = 7,371.5. Full contract: 7,692, so 108 below budget (4.5 × 24).
 
 Revenue works the same way: actual if posted, else forecast row, else revenue run rate (average posted revenue; budget if nothing posted).
 
@@ -36,18 +38,22 @@ Revenue works the same way: actual if posted, else forecast row, else revenue ru
 
 Note: 1,200 revenue and 1,000 cost gives 200 margin = 16.7% margin. 20% is the markup on cost, not the margin.
 
-## 4. Working capital (cash)
-- Invoices go out one month after revenue is earned: **Invoiced(m+1) = Revenue(m)**. There is one extra column, "After the end", for the last invoice.
-- **Net cash a month** = Invoiced − Total cost
-- **Accumulated cash** = running total of Net cash
-- **Working capital needed** = − lowest point of Accumulated cash (0 if it never goes below 0). Show the month of the lowest point.
-- **Cash margin** = Σ Net cash inside the contract months ÷ Σ revenue
-- **Cash margin with late collection** = Accumulated cash including "After the end" ÷ Σ revenue
+## 4. Billing and cash
+Agreed in the team call on 21 December 2026. This section replaces the cash rules of the HTML prototype: no invoice one month later, no days to invoice or days to collect.
 
-Billing and cash tab (more detail):
-- Invoice sent = month end + Days to invoice. Paid = sent + Days to collect.
-- Invoiced to date = Σ revenue of months whose invoice date ≤ today. Collected to date = same with the paid date.
-- Receivables = Invoiced to date − Collected to date. WIP = Revenue earned − Invoiced to date.
+- **Invoice plan** = Revenue budget of the month.
+- **Collected** = the amount typed for the month. If nothing is typed: the revenue earned in a posted month, the invoice plan in a month left. It comes in at the end of the same month.
+- **Expenses incurred** = Total cost (actual, or forecast for the months left).
+- **Net cash this month** = Collected − Expenses incurred.
+- **Carried over from last month** = Cash at month end of the month before.
+- **Working capital added** = Working capital required of the month before.
+- **Cash at month end** = Carried over + Working capital added + Net cash this month.
+- **Working capital required** = the shortage at month end (0 if there is cash left). It is added in the next month.
+- **Working capital needed for the contract** = − lowest point of Net cash added up from the first month. It equals Σ Working capital required.
+- **Cash margin** = Net cash of the whole contract ÷ Σ Collected.
+- **To collect** = Revenue earned to date − Collected to date.
+
+Collected can be typed for the months left. A total typed for the parent contract is split across sub-jobs by their invoice plan.
 
 ## 5. Alerts (only two)
 **Margin alert** — when Gap at the end < 0.

@@ -4,7 +4,7 @@ import { visibleSubJobs } from '../../lib/pnl/access';
 import type { RequestKind } from '../../lib/pnl/actions';
 import { formatK, monthLong } from '../../lib/pnl/format';
 import { ROLE_NAMES } from '../../lib/pnl/reference';
-import { versionOf } from '../../lib/pnl/stages';
+import { financeTurn, versionOf } from '../../lib/pnl/stages';
 import { usePnl } from '../../state/pnlStore';
 import { CommandBar } from '../CommandBar';
 import { AnswerBudget } from '../contracts/AnswerBudget';
@@ -24,7 +24,7 @@ export function Approvals({ onOpen }: { onOpen: OpenContract }) {
   const noBid = role.startsWith('hod') ? [] : data.contracts.filter((c) => c.status === 'Waiting' && versionOf(data, c.id)?.financeApproval);
   const gaps = data.gaps.filter((g) => g.asked && jobs.some((j) => j.contractId === g.contractId));
 
-  const requests = (title: string, kind: RequestKind, tab: 'pnl' | 'billing' | 'manpower') => {
+  const requests = (title: string, kind: RequestKind, tab: 'pnl' | 'manpower') => {
     const groups = data.contracts.map((c) => ({ c, ids: jobs.filter((j) => j.contractId === c.id).map((j) => j.id) })).filter(({ ids }) => data[kind].some((r) => ids.includes(r.subJobId)));
     return (
       <Card title={title}>
@@ -60,7 +60,7 @@ export function Approvals({ onOpen }: { onOpen: OpenContract }) {
                     return (
                       <tr key={c.id}>
                         <td><Link onClick={() => onOpen(c.id)}>{c.id}</Link> Budget with no signed bid</td><td>{ROLE_NAMES.headFinance}</td><td className="n">100%</td><td className="n">{formatK(c.value)}</td>
-                        <td><Chip tone={statusTone(answer)}>{answer === 'Pending' ? 'Waiting' : answer}</Chip></td><td><AnswerBudget contractId={c.id} small /></td>
+                        <td><Chip tone={answer === 'Pending' && !financeTurn(data, c.id) ? 'neutral' : statusTone(answer)}>{answer !== 'Pending' ? answer : financeTurn(data, c.id) ? 'Waiting' : 'Not sent yet'}</Chip></td><td><AnswerBudget contractId={c.id} small /></td>
                       </tr>
                     );
                   })}
@@ -74,7 +74,6 @@ export function Approvals({ onOpen }: { onOpen: OpenContract }) {
           {gaps.length === 0 ? <EmptyState size="sm" tone="good" icon={CircleCheck} title="Nothing to explain" />
             : gaps.map((g) => <p key={`${g.contractId}${g.month}`} className={s.text}><Link onClick={() => onOpen(g.contractId, { tab: 'billing' })}>{g.contractId} {data.contracts.find((c) => c.id === g.contractId)?.name}</Link>: explain the revenue gap in {monthLong(g.month)}</p>)}
         </Card>
-        {requests('Extra working capital', 'workingCapital', 'billing')}
         {requests('Extra staff', 'staff', 'manpower')}
       </div>
     </>

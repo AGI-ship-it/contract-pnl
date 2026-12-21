@@ -10,7 +10,7 @@ import { computePnl, openBook, type View } from '../../lib/pnl/calc';
 import { marginState } from '../../lib/pnl/forecast';
 import { formatK, formatPercent, monthAt, monthLong, monthShort } from '../../lib/pnl/format';
 import { ROLE_NAMES } from '../../lib/pnl/reference';
-import { STAGES, jobsOf, nextStep, stageChecks, stageOf } from '../../lib/pnl/stages';
+import { financeTurn, STAGES, jobsOf, nextStep, stageChecks, stageOf } from '../../lib/pnl/stages';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import type { Contract, PnlData } from '../../types/pnl';
@@ -130,7 +130,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
       default: return null;
     }
   })();
-  const myTurn = !!next && (next.role === role || (c.status === 'Waiting' && jobs.some((j) => j.hod === role && j.approval === 'Waiting')) || (role === 'headFinance' && data.budgetVersions.some((v) => v.contractId === c.id && v.financeApproval === 'Pending')));
+  const myTurn = !!next && (next.role === role || (c.status === 'Waiting' && jobs.some((j) => j.hod === role && j.approval === 'Waiting')) || (role === 'headFinance' && c.status === 'Waiting' && financeTurn(data, c.id)));
 
   const body = locked ? <Notice><span><b>Locked.</b> This step opens when “{STAGES[shown - 1].name}” is done.</span></Notice>
     : shown === 0 ? <CreateStage contract={c} /> : shown === 1 ? <BudgetStage key={role} contract={c} />
@@ -247,9 +247,9 @@ function Facts({ contract: c, view }: { contract: Contract; view: View }) {
   if (stageOf(c) < 2) {
     const created = data.log.findLast((a) => a.recordId === c.id);
     const left = stageChecks(data, c, stageOf(c)).filter((x) => !x.done);
-    const waiting = jobs.filter((j) => j.approval === 'Waiting').length;
+    const accepted = jobs.filter((j) => j.approval === 'Approved').length;
     const [due, when] = c.status === 'New' ? ['Details due by', '2 working days after creation'] : c.status === 'Draft' ? ['Send to HODs by', '5 working days after creation']
-      : c.status === 'Waiting' ? ['HOD approval due by', `3 working days · ${waiting} of ${jobs.length} waiting`] : ['Activation due by', `Before the start, ${monthLong(c.startMonth)}`];
+      : c.status === 'Waiting' ? ['HOD approval due by', `3 working days · ${accepted} of ${jobs.length} accepted`] : ['Activation due by', `Before the start, ${monthLong(c.startMonth)}`];
     return (
       <FactsIcon rows={[
         ['Created', created ? formatDate(created.timestamp) : '–'], [due, when],

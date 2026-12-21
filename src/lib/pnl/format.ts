@@ -15,6 +15,8 @@ export const formatK = (n: number) => signed(n, `${DIRHAM}\u202F${Math.abs(round
 export const formatWholeK = (n: number) => formatK(Math.round(n));
 /** 1021.7 → "1,022" */
 export const formatNumber = (n: number) => signed(n, Math.abs(Math.round(n)).toLocaleString('en-US'));
+/** 320.5 → "320.5", 325 → "325": for tables where people add up the figures */
+export const formatExact = (n: number) => signed(round1(n), Math.abs(round1(n)).toLocaleString('en-US'));
 /** 13.94 → "13.9%" */
 export const formatPercent = (n: number) => signed(n, `${Math.abs(round1(n))}%`);
 

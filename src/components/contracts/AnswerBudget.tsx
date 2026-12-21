@@ -1,7 +1,8 @@
 import { Button, Field, Textarea } from '@fluentui/react-components';
 import { useState } from 'react';
 import { answerFinance, answerShare, contractOf } from '../../lib/pnl/actions';
-import { versionOf } from '../../lib/pnl/stages';
+import { financeTurn, jobsOf } from '../../lib/pnl/stages';
+import { ROLE_NAMES } from '../../lib/pnl/reference';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import type { SubJob } from '../../types/pnl';
@@ -18,7 +19,7 @@ export function AnswerBudget({ subJob, contractId, small }: Props) {
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const id = subJob ? subJob.contractId : contractId;
-  const mine = subJob ? subJob.hod === role && subJob.approval === 'Waiting' : role === 'headFinance' && versionOf(data, id)?.financeApproval === 'Pending';
+  const mine = subJob ? subJob.hod === role && subJob.approval === 'Waiting' : role === 'headFinance' && financeTurn(data, id);
   if (!mine) return null;
 
   const answer = (v: 'Approved' | 'Rejected', why?: string) => {
@@ -26,7 +27,10 @@ export function AnswerBudget({ subJob, contractId, small }: Props) {
     update(() => next);
     if (v === 'Rejected') notify('Rejected', 'The commercial team changes the split or the budget and sends it again.', { intent: 'info' });
     else if (contractOf(next, id).status === 'Ready') notify('Approved. Ready to activate.', 'The commercial team activates it.');
-    else notify('Approved', next.subJobs.some((j) => j.contractId === id && j.approval === 'Waiting') ? 'Waiting for the other HODs.' : 'All HODs accepted. Waiting for the Head of Finance.');
+    else {
+      const waiting = jobsOf(next, id).find((j) => j.approval === 'Waiting');
+      notify('Approved', !waiting ? 'All HODs accepted. Sent to the Head of Finance.' : waiting.hod === role ? 'You have another sub-job to answer.' : `Sent to ${ROLE_NAMES[waiting.hod]}.`);
+    }
   };
   const size = small ? 'small' : 'medium';
   return (
