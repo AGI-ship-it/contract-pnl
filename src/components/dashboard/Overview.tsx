@@ -1,7 +1,7 @@
 import { Button, Checkbox, Popover, PopoverSurface, PopoverTrigger, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ChartColumn, ListFilter } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { SERIES } from '../../design/chart';
+import { OTHER_COLOR, SERIES } from '../../design/chart';
 import { HEADING_FONT } from '../../design/type';
 import { inDelivery, isActive, isHod, visibleSubJobs } from '../../lib/pnl/access';
 import { COMPARE, NO_SLICERS, overviewRows, weighted, type Compare, type OverviewRow, type Slicers } from '../../lib/pnl/dashboard';
@@ -11,6 +11,7 @@ import { usePnl } from '../../state/pnlStore';
 import type { HodKey } from '../../types/pnl';
 import { EmptyState } from '../EmptyState';
 import { BarChart, Legend } from '../pnl/charts';
+import { InfoTip } from '../pnl/InfoTip';
 import { ViewToggle } from '../pnl/ViewToggle';
 import { Pills } from '../ui';
 
@@ -31,6 +32,7 @@ const useStyles = makeStyles({
   card: { backgroundColor: tokens.colorNeutralBackground1, boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke2}`, borderRadius: '12px', padding: '14px 16px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px' },
   cardEnd: { display: 'inline-flex', alignItems: 'center', gap: '8px' },
   cardHead: { display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'space-between', flexWrap: 'wrap' },
+  cardName: { display: 'inline-flex', alignItems: 'center', gap: '4px' },
   cardTitle: { fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold, margin: 0 },
   note: { fontSize: '12px', color: tokens.colorNeutralForeground3 },
 });
@@ -68,7 +70,7 @@ export function Overview({ contractId }: { contractId?: string }) {
   const largest = [...services].sort((a, b) => size(b) - size(a)).slice(0, SERIES.length);
   const groups = services.length > SERIES.length ? [...services.filter((v) => largest.includes(v)), OTHER] : services;
   const groupOf = (service: string) => (groups.includes(shortService(service)) ? shortService(service) : OTHER);
-  const colorOf = (group: string) => (group === OTHER ? tokens.colorNeutralForeground3 : SERIES[groups.indexOf(group)]);
+  const colorOf = (group: string) => (group === OTHER ? OTHER_COLOR : SERIES[groups.indexOf(group)]);
   const options = {
     contracts: [...new Set(jobs.map((j) => j.contractId))].map((id) => ({ key: id, label: data.contracts.find((c) => c.id === id)!.name })),
     services: [...new Set(jobs.map((j) => j.service))].map((v) => ({ key: v, label: v })),
@@ -80,7 +82,8 @@ export function Overview({ contractId }: { contractId?: string }) {
   const stacks = groups.filter((v) => rows.some((r) => groupOf(r.service) === v));
   const of = (service: string) => rows.filter((r) => shortService(r.service) === service);
   const ofGroup = (group: string) => rows.filter((r) => groupOf(r.service) === group);
-  const note = COMPARE.find((c) => c.key === compare)!.note;
+  const { note, about: showing } = COMPARE.find((c) => c.key === compare)!;
+  const pctShowing = compare === 'delta' ? 'Now showing the difference between forecast and budget, in percentage points.' : showing;
   const pctNote = compare === 'delta' ? 'Points against budget' : note;
   const target = weighted(rows, (r) => r.targetPct);
   const byService = (f: (r: OverviewRow[]) => number, name: string, color = 'var(--chart-1)') => [{ name, color, values: shown.map((v) => f(of(v))) }];
@@ -89,11 +92,11 @@ export function Overview({ contractId }: { contractId?: string }) {
   const legend = <Legend items={stacks.map((v) => ({ name: v, color: colorOf(v) }))} />;
   const filterCount = pick.contracts.length + pick.services.length + pick.hods.length;
   const below = (pct: number, goal: number) => pct < goal - 0.05;
-  const chart = (title: string, sub: string, body: (asTable: boolean) => ReactNode, extra?: ReactNode) => {
+  const chart = (title: string, about: string, sub: string, body: (asTable: boolean) => ReactNode, extra?: ReactNode) => {
     const asTable = tables.includes(title);
     return (
     <section className={s.card} aria-label={title}>
-      <div className={s.cardHead}><h3 className={s.cardTitle}>{title}</h3><span className={s.cardEnd}><span className={s.note}>{sub}</span><ViewToggle chart={title} asTable={asTable} onChange={(on) => setTables(on ? [...tables, title] : tables.filter((v) => v !== title))} /></span></div>
+      <div className={s.cardHead}><span className={s.cardName}><h3 className={s.cardTitle}>{title}</h3><InfoTip inline label={title}>{about}</InfoTip></span><span className={s.cardEnd}><span className={s.note}>{sub}</span><ViewToggle chart={title} asTable={asTable} onChange={(on) => setTables(on ? [...tables, title] : tables.filter((v) => v !== title))} /></span></div>
       {body(asTable)}
       {!asTable && extra}
     </section>
@@ -124,14 +127,14 @@ export function Overview({ contractId }: { contractId?: string }) {
         <EmptyState card announce icon={ChartColumn} title="No sub-job matches these filters" actions={<Button onClick={() => setPick(NO_SLICERS)}>Clear filters</Button>} />
       ) : (
         <div className={mergeClasses(s.charts, shown.length > 5 && s.wide)}>
-          {chart('Revenue', note, (asTable) => <BarChart label="Revenue" asTable={asTable} categories={shown} series={byService((r) => sum(r.map((x) => x.revenue)), 'Revenue')} colorFor={signColor} />)}
-          {chart('Costs by driver', note, (asTable) => <BarChart label="Costs by driver" asTable={asTable} categories={['Manpower', 'Subcon.', 'Material', 'Other', 'Shared']} series={stacked([(r) => r.cost.manpower, (r) => r.cost.sub, (r) => r.cost.mat, (r) => r.cost.oth, (r) => r.cost.shared])} />, legend)}
-          {chart('Margin', note, (asTable) => <BarChart label="Margin" asTable={asTable} categories={shown} series={byService((r) => sum(r.map((x) => x.margin)), 'Margin')} colorFor={signColor} />)}
-          {chart('Margin %', pctNote, (asTable) => <BarChart label="Margin %" unit="%" asTable={asTable} categories={shown} series={byService((r) => weighted(r, (x) => x.marginPct), 'Margin %')}
+          {chart('Revenue', `Revenue earned from the work done, for each service. ${showing}`, note, (asTable) => <BarChart label="Revenue" asTable={asTable} categories={shown} series={byService((r) => sum(r.map((x) => x.revenue)), 'Revenue')} colorFor={signColor} />)}
+          {chart('Costs by driver', `What the money is spent on. Each bar is a cost type, and its colours are the services. Shared is camps, transport and department cost. ${showing}`, note, (asTable) => <BarChart label="Costs by driver" asTable={asTable} categories={['Manpower', 'Subcon.', 'Material', 'Other', 'Shared']} series={stacked([(r) => r.cost.manpower, (r) => r.cost.sub, (r) => r.cost.mat, (r) => r.cost.oth, (r) => r.cost.shared])} />, legend)}
+          {chart('Margin', `Revenue minus all costs, for each service. ${showing}`, note, (asTable) => <BarChart label="Margin" asTable={asTable} categories={shown} series={byService((r) => sum(r.map((x) => x.margin)), 'Margin')} colorFor={signColor} />)}
+          {chart('Margin %', `Margin as a share of revenue, for each service. ${compare === 'delta' ? 'Green is at or above budget, red is below.' : 'The dashed line is the target from the budget: green meets it, red is below.'} ${pctShowing}`, pctNote, (asTable) => <BarChart label="Margin %" unit="%" asTable={asTable} categories={shown} series={byService((r) => weighted(r, (x) => x.marginPct), 'Margin %')}
             target={compare === 'delta' ? undefined : { value: target, name: 'Target' }} colorFor={(v) => (below(v, compare === 'delta' ? 0 : target) ? 'var(--chart-bad)' : 'var(--chart-good)')} />,
             compare === 'delta' ? undefined : <Legend items={[{ name: 'On target', color: 'var(--chart-good)' }, { name: 'Below target', color: 'var(--chart-bad)' }, { name: `Target ${formatPercent(target)}`, color: tokens.colorNeutralForeground3, dashed: true }]} />)}
-          {chart('Client invoices', 'Today, whatever the Compare choice', (asTable) => <BarChart label="Client invoices" asTable={asTable} categories={['Collected', 'Not yet due', 'Overdue', 'To invoice']} series={stacked([(r) => r.invoices.collected, (r) => r.invoices.notDue, (r) => r.invoices.overdue, (r) => r.invoices.toInvoice])} />, legend)}
-          {chart('Manpower % of revenue', pctNote, (asTable) => <BarChart label="Manpower % of revenue" unit="%" asTable={asTable} categories={shown} series={byService((r) => weighted(r, (x) => x.manpowerPct), 'Manpower %')} />)}
+          {chart('Client invoices', 'Where the revenue earned so far stands with clients. Collected is paid. Not yet due is sent and unpaid. Overdue is unpaid more than 90 days after sending. To invoice is work done but not billed yet. The colours are the services. Always shows today, whichever of the buttons above is chosen.', 'Today', (asTable) => <BarChart label="Client invoices" asTable={asTable} categories={['Collected', 'Not yet due', 'Overdue', 'To invoice']} series={stacked([(r) => r.invoices.collected, (r) => r.invoices.notDue, (r) => r.invoices.overdue, (r) => r.invoices.toInvoice])} />, legend)}
+          {chart('Manpower % of revenue', `Manpower cost (salaries, overtime, medical and leave, visa and insurance) as a share of revenue, for each service. Lower is better. ${pctShowing}`, pctNote, (asTable) => <BarChart label="Manpower % of revenue" unit="%" asTable={asTable} categories={shown} series={byService((r) => weighted(r, (x) => x.manpowerPct), 'Manpower %')} />)}
         </div>
       )}
     </section>

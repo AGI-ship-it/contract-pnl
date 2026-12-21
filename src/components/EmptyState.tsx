@@ -18,6 +18,7 @@ const useStyles = makeStyles({
   lg: { padding: '56px 24px 60px', gap: '20px' },
   md: { padding: '32px 20px', gap: '16px' },
   sm: { flexDirection: 'row', alignItems: 'flex-start', textAlign: 'left', padding: '12px', gap: '12px' },
+  fill: { flexGrow: 1, justifyContent: 'center' },
   card: { backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: '14px' },
 
   // Picture: two cards behind, one in front
@@ -32,7 +33,7 @@ const useStyles = makeStyles({
   },
   left: { left: '4%', transform: 'rotate(-10deg)' },
   right: { right: '4%', transform: 'rotate(10deg)', alignItems: 'flex-end' },
-  backGood: { backgroundColor: ds.green50, border: `1px solid ${ds.green200}`, '& i': { backgroundColor: ds.green200 } },
+  backGood: { backgroundColor: tokens.colorStatusSuccessBackground1, border: `1px solid ${tokens.colorStatusSuccessBorder1}`, '& i': { backgroundColor: tokens.colorStatusSuccessBorder1 } },
   backAi: { backgroundColor: ds.magenta50, border: `1px solid ${tokens.colorBrandStroke2Contrast}` },
   front: {
     position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', width: '68px', height: '80px', boxSizing: 'border-box', borderRadius: '14px',
@@ -40,13 +41,13 @@ const useStyles = makeStyles({
     boxShadow: '0 1px 2px rgba(0,0,0,0.05), 0 8px 20px rgba(48,0,79,0.10)', color: tokens.colorBrandForeground2,
   },
   frontMd: { width: '58px', height: '68px', borderRadius: '12px' },
-  inkGood: { color: ds.green800 },
+  inkGood: { color: tokens.colorStatusSuccessForeground1 },
   inkAi: { color: tokens.colorBrandForeground1 },
   tile: {
     flexShrink: 0, width: '36px', height: '36px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground2,
   },
-  tileGood: { backgroundColor: ds.green50, color: ds.green800 },
+  tileGood: { backgroundColor: tokens.colorStatusSuccessBackground1, color: tokens.colorStatusSuccessForeground1 },
   tileAi: { backgroundColor: ds.magenta50, color: tokens.colorBrandForeground1 },
 
   text: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
@@ -59,7 +60,7 @@ const useStyles = makeStyles({
   actions: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' },
 });
 
-export function EmptyState({ icon: Icon, title, children, actions, size = 'md', tone = 'brand', card, announce }: {
+export function EmptyState({ icon: Icon, title, children, actions, size = 'md', tone = 'brand', card, fill, announce }: {
   icon: LucideIcon;
   /** What is missing, in a few words */
   title: ReactNode;
@@ -71,6 +72,8 @@ export function EmptyState({ icon: Icon, title, children, actions, size = 'md', 
   tone?: EmptyTone;
   /** White card with a border, for places that have no card of their own */
   card?: boolean;
+  /** Take the height that is left, next to a taller section */
+  fill?: boolean;
   /** Tell screen readers when it replaces results, after a search or a filter */
   announce?: boolean;
 }) {
@@ -78,7 +81,7 @@ export function EmptyState({ icon: Icon, title, children, actions, size = 'md', 
   const sm = size === 'sm';
   const back = mergeClasses(s.back, tone === 'good' && s.backGood, tone === 'ai' && s.backAi);
   return (
-    <div className={mergeClasses(s.root, s[size], card && s.card)} role={announce ? 'status' : undefined}>
+    <div className={mergeClasses(s.root, s[size], card && s.card, fill && s.fill)} role={announce ? 'status' : undefined}>
       {sm ? (
         <span className={mergeClasses(s.tile, tone === 'good' && s.tileGood, tone === 'ai' && s.tileAi)} aria-hidden><Icon style={{ width: 18, height: 18 }} /></span>
       ) : (

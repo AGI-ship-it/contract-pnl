@@ -1,20 +1,21 @@
 import { Button, CounterBadge, Popover, PopoverSurface, PopoverTrigger, Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Check, ChevronLeft, ChevronRight, FileSpreadsheet, Lightbulb, MoveHorizontal, Percent, RotateCcw, ScrollText, SlidersHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, FileSpreadsheet, Lightbulb, MoveHorizontal, Percent, RotateCcw, ScrollText, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { exportCsv } from '../../lib/csv';
 import { formatDateTime } from '../../lib/format';
 import { isHod } from '../../lib/pnl/access';
 import { editForecast, requestRevision, resetToRunRate, setOutcome, undoAdjustment } from '../../lib/pnl/actions';
 import { computeAlerts, computePnl, openBook, revisionRoute, subJobIds, type Pnl } from '../../lib/pnl/calc';
-import { cutToTarget, fixedSoFar, marginState, setMonth, setMonthsLeft, type Adjustment } from '../../lib/pnl/forecast';
+import { cutToTarget, marginState, setMonth, setMonthsLeft, type Adjustment } from '../../lib/pnl/forecast';
 import { formatK, formatNumber, formatPercent, formatWholeK, monthAt, monthLong, monthShort, round1, sum, THOUSAND } from '../../lib/pnl/format';
 import { COST_LINES, ROLE_NAMES } from '../../lib/pnl/reference';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import type { CostLineKey } from '../../types/pnl';
+import { KeyFigures } from '../pnl/KeyFigures';
 import { NumberField } from '../pnl/NumberField';
 import { RequestTable } from '../pnl/RequestTable';
-import { Diff, Notice, Route, cx, useParts } from '../pnl/parts';
+import { Diff, Route, cx, signedK, useParts } from '../pnl/parts';
 import { Chip, Toggle } from '../ui';
 import { AdjustPanel } from './AdjustPanel';
 import type { TabProps } from './Delivery';
@@ -33,19 +34,11 @@ const useStyles = makeStyles({
   },
   posted: { borderTopStyle: 'solid', borderRightStyle: 'solid', borderBottomStyle: 'solid', borderLeftStyle: 'solid', backgroundColor: tokens.colorNeutralBackground3 },
   chipOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2, ':hover': { backgroundColor: tokens.colorBrandBackground2 } },
-  // Margins and cash: an icon button, coloured when there is an alert, with the figures in a popover
-  plain: { color: tokens.colorNeutralForeground1 },
-  keyBad: { '&.fui-Button, &.fui-Button:hover, &.fui-Button:hover:active': { backgroundColor: tokens.colorStatusDangerBackground1, border: `1px solid ${tokens.colorStatusDangerBorder1}` }, '& .fui-Button__icon': { color: tokens.colorStatusDangerForeground1 } },
-  keyWarn: { '&.fui-Button, &.fui-Button:hover, &.fui-Button:hover:active': { backgroundColor: tokens.colorStatusWarningBackground1, border: `1px solid ${tokens.colorStatusWarningBorder1}` }, '& .fui-Button__icon': { color: tokens.colorStatusWarningForeground1 } },
-  figures: { width: 'min(460px, calc(100vw - 48px))', maxHeight: 'min(70vh, 640px)', boxSizing: 'border-box', overflowY: 'auto', padding: '4px 20px' },
-  figure: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '14px 0', '& + &': { borderTop: `1px solid ${tokens.colorNeutralStroke2}` } },
-  figureTop: { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', lineHeight: '20px', '& > :nth-last-child(1)': { marginLeft: 'auto' } },
-  figureValue: { display: 'inline-flex', alignItems: 'baseline', gap: '6px', whiteSpace: 'nowrap', color: tokens.colorNeutralForeground3, '& b': { fontSize: '15px', fontVariantNumeric: 'tabular-nums' } },
   // The month, with how far it is from the budget in a badge that cuts into the top right corner, like a notification. Posted months are grey with a solid border.
   when: { fontSize: '12px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
-  gap: { position: 'absolute', right: '-9px', top: '-9px', display: 'inline-flex', alignItems: 'center', gap: '3px', height: '17px', padding: '0 6px', boxSizing: 'border-box', borderRadius: '999px', boxShadow: '0 0 0 2px var(--panel-bg)', backgroundColor: tokens.colorNeutralBackground1, fontSize: '10px', lineHeight: '17px', fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: tokens.colorStatusSuccessForeground1 },
+  gap: { position: 'absolute', right: '-9px', top: '-9px', display: 'inline-flex', alignItems: 'center', gap: '3px', height: '17px', padding: '0 6px', boxSizing: 'border-box', borderRadius: '999px', backgroundColor: 'var(--delta-up)', fontSize: '10px', lineHeight: '17px', fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: tokens.colorStatusSuccessForeground1 },
   arrow: { fontSize: '7px' },
-  gapBad: { color: tokens.colorStatusDangerForeground1 },
+  gapBad: { backgroundColor: 'var(--delta-down)', color: tokens.colorStatusDangerForeground1 },
   // How to change a cost, drawn like the cost fields themselves
   hint: { display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: tokens.colorNeutralForeground2, '& > span': { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
   demo: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '3px', height: '22px', minWidth: '40px', padding: '0 7px', boxSizing: 'border-box', borderRadius: '6px', border: `1px solid ${tokens.colorBrandStroke2Contrast}`, backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground2, fontWeight: tokens.fontWeightSemibold },
@@ -58,8 +51,11 @@ const useStyles = makeStyles({
   markDate: { backgroundColor: 'var(--chart-1)' },
   markText: { position: 'absolute', bottom: '100%', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 600 },
   big: { fontSize: '20px', lineHeight: '28px', fontWeight: 700 },
-  pop: { width: 'min(940px, calc(100vw - 48px))', maxHeight: 'min(70vh, 640px)', boxSizing: 'border-box', overflowY: 'auto', padding: '4px 20px' },
-  popPart: { display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 0', '& + section': { borderTop: `1px solid ${tokens.colorNeutralStroke2}` } },
+  pop: { width: 'min(460px, calc(100vw - 48px))', maxHeight: 'min(70vh, 640px)', boxSizing: 'border-box', overflowY: 'auto', padding: '4px 20px', outlineStyle: 'none' },
+  hidden: { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' },
+  popTitle: { fontSize: '13px', lineHeight: '20px', fontWeight: tokens.fontWeightBold, margin: 0 },
+  popItem: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '2px 12px', fontSize: '13px', lineHeight: '20px', '& > :nth-child(even)': { justifySelf: 'end', whiteSpace: 'nowrap' } },
+  popPart: { display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 0', '& + section': { borderTop: `1px solid ${tokens.colorNeutralStroke2}` } },
   count: { position: 'relative', display: 'inline-flex', '& > .fui-CounterBadge': { position: 'absolute', top: '-5px', right: '-5px', pointerEvents: 'none' } },
   figs: { display: 'flex', gap: '18px', flexWrap: 'wrap' },
 });
@@ -80,7 +76,6 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   const [adjust, setAdjust] = useState<Partial<Adjustment> | null>(null);
   const historyRef = useRef<HTMLDivElement>(null);
   const [askCapital, setAskCapital] = useState(false);
-  const [figuresOpen, setFiguresOpen] = useState(false);
 
   const active = c.status === 'Active';
   const canEdit = active && posted < n;
@@ -89,7 +84,6 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   const behind = p.gapAtEnd < -0.5;
   const need = p.workingCapitalNeeded;
   const state = marginState(data, c.id, view);
-  const fixed = state === 'warn' ? fixedSoFar(data, c.id, view) : 0;
   const overCapital = alerts.some((a) => a.kind === 'workingCapital');
   // Adjust forecast opens on the driver that went up most, over all the months left
   const startFix = (toTarget: boolean) => {
@@ -203,16 +197,21 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   const alertOf = (kind: 'margin' | 'workingCapital') => {
     const a = alerts.find((x) => x.kind === kind);
     const margin = kind === 'margin';
-    const status = a ? (margin && state === 'warn' ? `Fix applied, ${formatK(-p.gapAtEnd)} still to close` : a.title) : margin ? 'On target' : 'No extra needed';
-    const text = a ? a.text : margin ? 'The forecast reaches the budgeted margin.' : need > 0.5 ? `Cash needs ${formatK(need)} at its lowest point, within the approved working capital of ${formatK(b.approvedWorkingCapital)}.` : 'Accumulated cash never goes below zero.';
+    const up = p.drivers.filter((d) => d.over > 0.5).sort((x, y) => y.over - x.over).slice(0, 3);
+    const approved = formatWholeK(b.approvedWorkingCapital);
+    // One short line each. The full text is on the Overrun alerts page.
+    const status = margin
+      ? !a ? 'On target' : state === 'warn' ? `Fix applied, ${formatWholeK(-p.gapAtEnd)} still to close` : `${formatWholeK(-p.gapAtEnd)} below target`
+      : a ? `${formatWholeK(need - b.approvedWorkingCapital)} above the approved ${approved}` : need > 0.5 ? `Within the approved ${approved}` : 'Cash never goes below zero';
+    const more = !a ? '' : margin
+      ? up.map((d) => `${d.name} +${formatWholeK(d.over)}`).join(' · ') || 'Revenue is below plan'
+      // A posted month cannot change, so a better forecast does not help
+      : p.lowestCashAt < posted ? 'Needs more capital approved' : 'Cut cost or invoice faster';
     return {
       status,
-      info: <><b>{status}.</b> {text}
-        {a && margin && state === 'warn' && ` Your changes add ${formatK(fixed)} to the margin.`}
-        {a && !margin && p.lowestCashAt < posted && ` ${monthLong(at(p.lowestCashAt))} is already posted, so changing the forecast does not lower this. It clears when more working capital is approved.`}
-        {!margin && <><br /><br />This counts invoices going out the month after the work. Billing and cash uses this contract’s own days to invoice and collect, so the two differ.</>}</>,
-      action: a && margin && canEdit ? <Button size="small" icon={<Lightbulb size={14} color="#D99A00" fill="#FFD84D" />} onClick={() => { setFiguresOpen(false); startFix(true); }}>{state === 'warn' ? 'Close the rest' : 'Plan a fix'}</Button>
-        : a && !margin && hodHere && active ? <Button size="small" onClick={() => { setFiguresOpen(false); setAskCapital(true); }}>Request capital</Button> : undefined,
+      info: <>{status}{more && <><br />{more}</>}</>,
+      action: a && margin && canEdit ? (close: () => void) => <Button size="small" icon={<Lightbulb size={14} color="#D99A00" fill="#FFD84D" />} onClick={() => { close(); startFix(true); }}>{state === 'warn' ? 'Close the rest' : 'Plan a fix'}</Button>
+        : a && !margin && hodHere && active ? (close: () => void) => <Button size="small" onClick={() => { close(); setAskCapital(true); }}>Request capital</Button> : undefined,
     };
   };
 
@@ -234,16 +233,14 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
       </PopoverTrigger>
       <PopoverSurface ref={historyRef} tabIndex={-1} className={s.pop} aria-label="Forecast changes and budget revision">
         <section className={s.popPart} aria-label="Forecast changes">
-          <h3 className={t.title}>Forecast changes</h3>
-          {!changes.length ? <p className={t.muted}>No changes yet.</p> : (
-            <div className={t.scroll}><table className={t.table}>
-              <thead><tr><th>When</th><th>Change</th><th>Months</th><th className="n">Effect on margin</th><th>How</th><th aria-label="Undo" /></tr></thead>
-              <tbody>{[...changes].reverse().map((z) => (
-                <tr key={z.id}><td className="soft">{formatDateTime(z.at)} · {ROLE_NAMES[z.by]}</td><td>{z.text}</td><td>{monthShort(z.from)}{z.to > z.from ? `–${monthShort(z.to)}` : ''}</td><Diff value={z.effect} goodWhenUp /><td className="soft">{z.how}</td>
-                  <td>{z === latest && z.undo && <Button size="small" icon={<Undo2 size={14} />} onClick={() => { historyRef.current?.focus(); update((d) => undoAdjustment(d, c.id, role)); notify('Change undone'); }}>Undo</Button>}</td></tr>
-              ))}</tbody>
-            </table></div>
-          )}
+          <h3 className={s.popTitle}>Forecast changes</h3>
+          {!changes.length ? <p className={t.muted}>No changes yet</p> : [...changes].reverse().map((z) => (
+            <div key={z.id} className={s.popItem}>
+              <span>{z.text}</span><b className={z.effect < -0.05 ? t.bad : z.effect > 0.05 ? t.good : undefined} title="Effect on margin">{signedK(z.effect)}<span className={s.hidden}> effect on margin</span></b>
+              <span className={t.muted}>{monthShort(z.from)}{z.to > z.from ? ` to ${monthShort(z.to)}` : ''} · {ROLE_NAMES[z.by]}, {formatDateTime(z.at)}{z.how && ` · ${z.how}`}</span>
+              <span>{z === latest && z.undo && <Button size="small" icon={<Undo2 size={14} />} onClick={() => { historyRef.current?.focus(); update((d) => undoAdjustment(d, c.id, role)); notify('Change undone'); }}>Undo</Button>}</span>
+            </div>
+          ))}
         </section>
         {active && <RevisionBox contractId={c.id} p={p} canAsk={hodHere} outcome={c.commercialOutcome} />}
       </PopoverSurface>
@@ -252,37 +249,13 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
     </span>
   );
 
-  const figures: { label: string; value: string; sub?: string; tone?: 'good' | 'warn' | 'bad'; status?: string; info?: ReactNode; action?: ReactNode }[] = [
+  const keyFigures = (
+    <KeyFigures title="Margins and cash" icon={<Percent size={16} />} summary={`forecast margin ${formatPercent(p.forecastPct)}`} flagged={['alert', 'alerts']} items={[
     { label: 'Forecast margin', value: formatWholeK(p.accMargin[n - 1]), sub: formatPercent(p.forecastPct), tone: state, ...alertOf('margin') },
     { label: 'Budgeted margin', value: formatWholeK(p.accMarginBudget[n - 1]), sub: formatPercent(p.targetPct) },
     { label: 'Working capital', value: need > 0.5 ? formatWholeK(need) : 'None needed', sub: need > 0.5 ? monthShort(at(p.lowestCashAt)) : '', tone: overCapital ? 'bad' : undefined, ...alertOf('workingCapital') },
-    { label: 'Cash margin', value: formatPercent(p.cashMarginPct), info: `In the contract months. With the late collection it is ${formatPercent(p.cashMarginLatePct)}.` },
-  ];
-  // Red for any alert still open, amber when the only one left is a margin with a fix under way
-  const keyTone = overCapital ? 'bad' : state;
-  const keyName = `Margins and cash: forecast margin ${formatPercent(p.forecastPct)}${alerts.length ? `, ${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'}` : ''}`;
-  const keyFigures = (
-    <span className={s.count}>
-      <Popover withArrow trapFocus open={figuresOpen} onOpenChange={(_, d) => setFiguresOpen(d.open)} positioning={{ position: 'below', align: 'end', fallbackPositions: ['below'] }}>
-        <PopoverTrigger disableButtonEnhancement>
-          <Tooltip content={keyName} relationship="label">
-            <Button className={mergeClasses(keyTone === 'bad' && s.keyBad, keyTone === 'warn' && s.keyWarn)} icon={<Percent size={16} />} />
-          </Tooltip>
-        </PopoverTrigger>
-        <PopoverSurface className={s.figures} aria-label="Margins and cash">
-          {figures.map((f) => (
-            <div key={f.label} role="group" aria-label={f.status ? `${f.label}: ${f.status}` : f.label} className={s.figure}>
-              <div className={s.figureTop}>
-                {(f.tone === 'bad' || f.tone === 'warn') && <TriangleAlert size={15} className={t[f.tone]} aria-hidden />}
-                <span>{f.label}</span>{f.action}<span className={s.figureValue}><b className={f.tone ? t[f.tone] : s.plain}>{f.value}</b>{f.sub}</span>
-              </div>
-              {f.info && <p className={t.muted}>{f.info}</p>}
-            </div>
-          ))}
-        </PopoverSurface>
-      </Popover>
-      {alerts.length > 0 && <CounterBadge size="small" count={alerts.length} color="danger" />}
-    </span>
+    { label: 'Cash margin', value: formatPercent(p.cashMarginPct), info: `${formatPercent(p.cashMarginLatePct)} with late collection` },
+  ]} />
   );
 
   return (
@@ -332,7 +305,7 @@ function EditHint() {
   );
 }
 
-const STATE_FILL = { good: 'var(--chart-good)', warn: tokens.colorStatusWarningForeground1, bad: 'var(--chart-bad)' };
+const STATE_FILL = { good: 'var(--chart-good)', warn: 'var(--chart-warn)', bad: 'var(--chart-bad)' };
 function MarginCard({ p, state }: { p: Pnl; state: 'good' | 'warn' | 'bad' }) {
   const s = useStyles();
   const t = useParts();
@@ -350,7 +323,7 @@ function MarginCard({ p, state }: { p: Pnl; state: 'good' | 'warn' | 'bad' }) {
       </div>
       <div className={s.figs}>
         <span><span className={t.muted}>Forecast at completion</span><br /><span className={mergeClasses(s.big, t[state])}>{formatPercent(p.forecastPct)}</span></span>
-        <span><span className={t.muted}>Margin to date</span><br /><span className={s.big} style={{ color: 'var(--chart-1)' }}>{p.toDatePct === null ? '–' : formatPercent(p.toDatePct)}</span></span>
+        <span><span className={t.muted}>Margin to date</span><br /><span className={s.big} style={{ color: tokens.colorBrandForeground1 }}>{p.toDatePct === null ? '–' : formatPercent(p.toDatePct)}</span></span>
       </div>
       <p className={mergeClasses(t.text, t[state])}>{state !== 'good' ? `The forecast is ${formatK(-p.gapAtEnd)} short of the target.` : 'The forecast meets the target margin.'}</p>
     </section>
@@ -369,23 +342,20 @@ function RevisionBox({ contractId, p, canAsk, outcome }: { contractId: string; p
   const log = (v: string) => { update((d) => setOutcome(d, contractId, v, role)); notify('Outcome logged'); };
   return (
     <section className={s.popPart} aria-label="Budget revision">
-      <span className={t.row}><h3 className={t.title}>Budget revision</h3><span className={t.muted}>Limits are sample values until the DOA is confirmed</span></span>
-      {over <= 0.05 ? <p className={t.text}>The forecast is within the approved budget. No revision is needed.</p> : (
+      <div className={t.between}><h3 className={s.popTitle}>Budget revision</h3>{over > 0.05 && <b className={mergeClasses(s.popTitle, t.bad)}>{formatWholeK(over)} over budget</b>}</div>
+      {/* The limit is a sample value until the DOA is confirmed */}
+      <p className={t.muted}>{over <= 0.05 ? 'Within budget. No revision needed.' : `${aboveLimit ? 'Above' : 'Within'} the Commercial limit of ${formatWholeK(limit)} (sample limit)`}</p>
+      {over > 0.05 && !open && (
         <>
-          <Notice tone={aboveLimit ? 'bad' : 'info'}><span><b>Forecast exceeds the budget by {formatK(over)}.</b> {aboveLimit ? 'Above' : 'Within'} the Commercial limit of {formatK(limit)}{aboveLimit ? ', so the Head of Finance approves too' : ''}.</span></Notice>
-          {open ? <p className={t.text}>Request for {formatK(open.amount)} is waiting for {ROLE_NAMES[open.steps.find((x) => x.status === 'Pending')!.role]}.</p> : (
-            <div className={t.row}>
-              <Route stops={[{ name: 'HOD' }, ...approvers.map((r) => ({ name: ROLE_NAMES[r] }))]} />
-              {canAsk ? <Button appearance="primary" onClick={() => { update((d) => requestRevision(d, contractId, p.view, role)); notify('Revision request sent', 'To the commercial team.'); }}>Request revision in D365</Button> : <span className={t.muted}>The HOD of the sub-job requests the revision.</span>}
-            </div>
-          )}
+          <Route stops={[{ name: 'HOD' }, ...approvers.map((r) => ({ name: ROLE_NAMES[r] }))]} />
+          {canAsk ? <span><Button appearance="primary" size="small" onClick={() => { update((d) => requestRevision(d, contractId, p.view, role)); notify('Revision request sent', 'To the commercial team.'); }}>Request revision in D365</Button></span> : <p className={t.muted}>The HOD of the sub-job requests it.</p>}
         </>
       )}
-      {all.length > 0 && <RequestTable kind="revisions" subJobIds={ids} />}
-      {over > 0.05 && (
+      {all.length > 0 && <RequestTable kind="revisions" subJobIds={ids} compact />}
+      {over > 0.05 && (outcome || role === 'commercial') && (
         <div className={t.row}>
-          <b>If the revision is not enough</b><span className={t.muted}>Commercial team, with the client</span>
-          {outcome ? <Chip tone="warn">{outcome}</Chip> : role === 'commercial' ? <><Button onClick={() => log('Renegotiating rates with the client')}>Renegotiate rates</Button><Button onClick={() => log('Exit of the job under review')}>Exit the job</Button></> : <span className={t.muted}>The commercial team logs the outcome.</span>}
+          <b className={s.popTitle}>Not enough?</b>
+          {outcome ? <Chip tone="warn">{outcome}</Chip> : <><Button size="small" onClick={() => log('Renegotiating rates with the client')}>Renegotiate rates</Button><Button size="small" onClick={() => log('Exit of the job under review')}>Exit the job</Button></>}
         </div>
       )}
     </section>

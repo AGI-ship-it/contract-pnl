@@ -31,7 +31,7 @@ const useStyles = makeStyles({
     '& .fui-Tab[aria-selected="true"] .fui-Tab__content': { color: tokens.colorBrandForeground2 },
   },
 });
-const TABS: { key: DeliveryTab; label: string }[] = [{ key: 'pnl', label: 'P&L' }, { key: 'billing', label: 'Billing and cash' }, { key: 'manpower', label: 'Manpower' }, { key: 'dashboard', label: 'Dashboard' }];
+const TABS: { key: DeliveryTab; label: string }[] = [{ key: 'pnl', label: 'P&L' }, { key: 'billing', label: 'Billing and cash' }, { key: 'manpower', label: 'Manpower' }, { key: 'dashboard', label: 'Insight' }];
 
 export interface TabProps { contract: Contract; view: View; picker: React.ReactElement }
 
@@ -42,7 +42,7 @@ export function Delivery({ contract: c, views, view, onView, tab, onTab }: { con
   const { data } = usePnl();
   const service = (id: string) => data.subJobs.find((j) => j.id === id)?.service;
   const picker = <Pick label="Show P&L for" width={340} value={view} disabled={views.length < 2} onChange={onView} options={views.map((v) => ({ key: v, label: v === 'all' ? `${c.id} parent contract (all sub-jobs)` : `${v} ${service(v)}` }))} />;
-  // The Dashboard tab has its own grey panel, and its picker sits in a white card
+  // The Insight tab has its own grey panel, and its picker sits in a white card
   const props: TabProps = { contract: c, view, picker: tab === 'dashboard' ? picker : <span className={mergeClasses(s.pickTitle, views.length < 2 && s.only)}>{picker}</span> };
   return (
     <div className={p.stack}>

@@ -7,6 +7,8 @@ import { usePnl } from '../../state/pnlStore';
 import type { ContractType, PnlData, WonBid } from '../../types/pnl';
 import { Choices, FileName, Modal, Pick, useParts } from '../pnl/parts';
 import { START_OPTIONS, TYPE_OPTIONS } from './options';
+import { Trophy } from 'lucide-react';
+import { EmptyState } from '../EmptyState';
 
 const bidMargin = (b: WonBid) => { const revenue = b.value / b.months; return ((revenue - budgetCost(b)) / revenue) * 100; };
 
@@ -39,7 +41,7 @@ export function NewContractDialog({ onClose, onCreated }: { onClose: () => void;
             key: b.id, title: b.name, tag: `${b.id} · won ${b.wonOn}`,
             lines: [`${b.client} · ${b.type} · ${b.months} months · ${formatK(b.value)} · bid margin ${formatPercent(bidMargin(b))}`, <FileName key="f">{b.file}</FileName>],
           }))} />
-        ) : <p className={s.muted}>No won bids are waiting for a contract.</p>}
+        ) : <EmptyState size="sm" icon={Trophy} title="No won bids are waiting">Every won bid in D365 already has a contract.</EmptyState>}
         <p className={s.muted}>Bid not in D365? <Link onClick={() => setByHand(true)}>Create the contract by hand</Link></p>
       </Modal>
     );

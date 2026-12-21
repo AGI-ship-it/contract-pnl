@@ -49,9 +49,9 @@ const useStyles = makeStyles({
   tabs: { display: 'flex', alignItems: 'center', padding: '0 12px', borderTop: `1px solid ${tokens.colorNeutralStroke2}`, '& .fui-Tab': { paddingTop: '8px', paddingBottom: '8px' } },
   hidden: { position: 'absolute', width: '1px', height: '1px', margin: 0, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
   main: { padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: '16px' },
-  // A light grey band at the top of the card: four equal parts with circle and name in the middle, and a dashed line from edge to edge. Hover for the checks.
-  stepper: { display: 'flex', margin: '-16px -24px 0', padding: '18px 0', borderRadius: '11px 11px 0 0', backgroundColor: tokens.colorNeutralBackground3, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
-  stepCell: { flex: '1 1 0', minWidth: 'min-content', display: 'flex', alignItems: 'center', gap: '12px' },
+  // A light grey band at the top of the card: the steps sit close together on the left, at the same place on every contract, so progress is on the right. Hover for the checks.
+  stepper: { display: 'flex', alignItems: 'center', gap: '12px', margin: '-16px -24px 0', padding: '18px 24px', borderRadius: '11px 11px 0 0', backgroundColor: tokens.colorNeutralBackground3, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
+  stepCell: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: '12px' },
   step: {
     display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, padding: 0, border: 'none', borderRadius: '999px', backgroundColor: 'transparent', cursor: 'pointer', font: 'inherit', color: tokens.colorNeutralForeground1,
     ':hover': { textDecorationLine: 'underline', textUnderlineOffset: '3px' }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '4px' },
@@ -64,12 +64,12 @@ const useStyles = makeStyles({
   // Another step is open: that one gets a ring
   dotOpen: { boxShadow: `0 0 0 2px ${tokens.colorNeutralBackground3}, 0 0 0 4px ${tokens.colorBrandStroke1}` },
   dotOpenDone: { boxShadow: `0 0 0 2px ${tokens.colorNeutralBackground3}, 0 0 0 4px var(--step-done)` },
-  link: { flex: 1, minWidth: '4px', height: 0, borderTop: `1.5px dashed ${tokens.colorNeutralStroke1}` },
+  link: { width: '40px', height: 0, borderTop: `1.5px dashed ${tokens.colorNeutralStroke1}` },
   linkDone: { borderTop: '1.5px dashed #55A271' },
   stepLabel: { display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 },
   oneLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   stepName: { fontSize: '13px', lineHeight: '17px', fontWeight: tokens.fontWeightSemibold },
-  stepNote: { '@media (max-width: 1200px)': { display: 'none' }, fontSize: '11px', lineHeight: '17px', color: tokens.colorNeutralForeground3 },
+  stepNote: { marginLeft: 'auto', '@media (max-width: 1200px)': { display: 'none' }, fontSize: '12px', lineHeight: '17px', color: tokens.colorNeutralForeground3 },
   stepText: { display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 },
   hint: { fontSize: '12px', lineHeight: '16px', color: tokens.colorNeutralForeground3 },
   popTitle: { margin: 0, fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold },
@@ -147,14 +147,13 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
           const ok = list.filter((y) => y.done).length;
           return (
             <div key={x.name} className={s.stepCell}>
-            <span className={mergeClasses(s.link, (i === 0 || done(i - 1)) && s.linkDone)} aria-hidden />
-            <Popover openOnHover mouseLeaveDelay={200} withArrow positioning="below">
+            {i > 0 && <span className={mergeClasses(s.link, done(i - 1) && s.linkDone)} aria-hidden />}
+            <Popover openOnHover mouseLeaveDelay={200} withArrow positioning="below-start">
               <PopoverTrigger disableButtonEnhancement>
                 <button type="button" className={mergeClasses(s.step, isDone && s.stepDone, active && s.stepNow)} aria-current={active ? 'step' : undefined} aria-label={`Step ${i + 1}. ${x.name}, ${isDone ? 'done' : active ? `in progress, ${i === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${ok} of ${list.length} checks done`}` : 'not started'}`} onClick={() => setLooking(i === now ? null : i)}>
                   <span className={mergeClasses(s.dot, isDone && s.dotDone, active && s.dotNow, i === shown && !active && (isDone ? s.dotOpenDone : s.dotOpen))}>{isDone ? <Check size={15} strokeWidth={3} /> : i + 1}</span>
                   <span className={s.stepLabel}>
                     <span className={mergeClasses(s.stepName, s.oneLine)}>{x.name}</span>
-                    {active && <span className={mergeClasses(s.stepNote, s.oneLine)}>{i === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${ok} of ${list.length} checks done`}</span>}
                   </span>
                 </button>
               </PopoverTrigger>
@@ -164,10 +163,10 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
                 {list.map((y) => { const yes = isDone || y.done; return <span key={y.label} className={s.check}><span className={mergeClasses(s.box, yes && s.boxDone)}>{yes && <Check size={10} strokeWidth={4} aria-label="Done" />}</span>{y.label}</span>; })}
               </PopoverSurface>
             </Popover>
-            <span className={mergeClasses(s.link, isDone && s.linkDone)} aria-hidden />
             </div>
           );
         })}
+        {c.status !== 'Completed' && <span className={mergeClasses(s.stepNote, s.oneLine)} aria-hidden>{now === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${doneCount} of ${checks.length} checks done`}</span>}
       </nav>
       {body}
       <div className={s.next} aria-label="Next step">

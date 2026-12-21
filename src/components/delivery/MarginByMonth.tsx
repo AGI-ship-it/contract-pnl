@@ -1,8 +1,9 @@
 import { tokens } from '@fluentui/react-components';
+import { OTHER_COLOR } from '../../design/chart';
 import type { Pnl } from '../../lib/pnl/calc';
 import { BarChart, Legend } from '../pnl/charts';
 
-const ACTUAL = tokens.colorNeutralForeground3;
+const ACTUAL = OTHER_COLOR;
 
 /** One bar a month, with the budget as a line. Pick a bar to open the month. */
 export function MarginByMonth({ p, months, onPick }: { p: Pnl; months: string[]; onPick: (m: number) => void }) {

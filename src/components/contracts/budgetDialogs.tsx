@@ -1,5 +1,5 @@
 import { Button, Checkbox, Field, Input } from '@fluentui/react-components';
-import { Plus, X } from 'lucide-react';
+import { Copy, Plus, Trophy, X } from 'lucide-react';
 import { useState } from 'react';
 import { budgetCost, budgetFromContract, connectBid, connectBudget, freeBids } from '../../lib/pnl/actions';
 import { inDelivery } from '../../lib/pnl/access';
@@ -9,6 +9,7 @@ import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
 import type { BudgetTotal, Contract } from '../../types/pnl';
 import { Choices, Modal, Pick, useParts } from '../pnl/parts';
+import { EmptyState } from '../EmptyState';
 
 interface Props { contract: Contract; onClose: () => void }
 export const NO_BID_NOTE = 'It has no signed bid, so the Head of Finance approves it too.';
@@ -29,7 +30,7 @@ export function BidDialog({ contract: c, onClose }: Props) {
       {bids.length ? <Choices name="Won bid" value={id} onChange={setId} items={bids.map((b) => ({
         key: b.id, title: b.name, tag: b.id,
         lines: [`${b.client} · ${formatK(b.value)} · ${b.months} months`, ...(differs(b) ? [<span key="d" className={s.bad}>Differs from this contract: {formatK(c.value)} · {c.months} months</span>] : [])],
-      }))} /> : <p className={s.muted}>No free won bids.</p>}
+      }))} /> : <EmptyState size="sm" icon={Trophy} title="No won bids are free">Every won bid in D365 already has a contract.</EmptyState>}
       {bid && differs(bid) && <Checkbox checked={terms} onChange={(_, d) => setTerms(!!d.checked)} label="Update the contract value and duration from the bid" />}
     </Modal>
   );
@@ -51,7 +52,7 @@ export function CopyDialog({ contract: c, onClose }: Props) {
       }}>Copy budget</Button>
     }>
       <p className={s.muted}>For renewals. The budget is scaled to this contract's value.</p>
-      {past.length ? <Choices name="Previous contract" value={from} onChange={setFrom} items={past.map((x) => ({ key: x.id, title: x.name, tag: x.id, lines: [`${formatK(x.value)} · ${x.months} months · ${x.monthsPosted} months of actuals`] }))} /> : <p className={s.muted}>No contract in delivery to copy from.</p>}
+      {past.length ? <Choices name="Previous contract" value={from} onChange={setFrom} items={past.map((x) => ({ key: x.id, title: x.name, tag: x.id, lines: [`${formatK(x.value)} · ${x.months} months · ${x.monthsPosted} months of actuals`] }))} /> : <EmptyState size="sm" icon={Copy} title="No contract to copy from">Contracts in delivery appear here.</EmptyState>}
       <Pick field label="Use" value={mode} onChange={setMode} options={[{ key: 'run', label: 'Its actual run rate (closer to reality)' }, { key: 'budget', label: 'Its budget' }]} />
     </Modal>
   );

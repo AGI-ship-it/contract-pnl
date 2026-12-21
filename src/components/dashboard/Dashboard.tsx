@@ -121,7 +121,7 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
             {line && (
               <section className={s.panel} aria-label="Trend">
                 <div className={s.head}>
-                  <h2 className={s.title}>Trend</h2><span className={s.sub}>· All contracts in delivery</span>
+                  <h2 className={s.title}>Trend</h2><InfoTip inline label="Trend">{METRICS.find((m) => m.key === metric)!.about} The shaded months are actuals, the months after them are forecast.{line.budget && ' Dashed line: budget.'}</InfoTip><span className={s.sub}>· All contracts in delivery</span>
                   <Dropdown className={mergeClasses(s.drop, s.end)} style={{ width: 230 }} aria-label="Metric" expandIcon={<ChevronDown size={16} />} appearance="filled-darker" value={METRICS.find((m) => m.key === metric)!.label} selectedOptions={[metric]} onOptionSelect={(_, d) => d.optionValue && setMetric(d.optionValue as Metric)}>
                     {METRICS.map((m) => <Option key={m.key} value={m.key}>{m.label}</Option>)}
                   </Dropdown>
@@ -134,14 +134,14 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
             )}
 
             <section className={s.panel} aria-label="Forecast margin by contract">
-              <div className={s.head}><h2 className={s.title}>Forecast margin by contract</h2></div>
+              <div className={s.head}><h2 className={s.title}>Forecast margin by contract</h2><InfoTip inline label="Forecast margin by contract">The margin each contract is expected to end with, as a share of its revenue: actuals so far plus the forecast. The thin upright mark is the target from the budget. Green meets the target, amber has a fix applied but is not there yet, red is below. Click a name to open it.</InfoTip></div>
               <div className={mergeClasses(s.card, s.bars)} style={{ display: 'grid' }}>
                 {margins.map((m) => {
                   return (
                     <div key={`${m.contract.id}${m.view}`}>
                       <div className={s.barTop}><Link onClick={() => onOpen(m.contract.id, { view: m.view })}>{viewName(data, m.contract, m.view)}</Link><b className={s[m.state]}>{formatPercent(m.forecastPct)}</b></div>
                       <div className={s.track} aria-hidden>
-                        <div className={s.fill} style={{ width: `${(Math.max(0, m.forecastPct) / barMax) * 100}%`, backgroundColor: m.state === 'warn' ? tokens.colorStatusWarningForeground1 : `var(--chart-${m.state})` }} />
+                        <div className={s.fill} style={{ width: `${(Math.max(0, m.forecastPct) / barMax) * 100}%`, backgroundColor: `var(--chart-${m.state})` }} />
                         <span className={s.mark} style={{ left: `${(Math.max(0, m.targetPct) / barMax) * 100}%` }} />
                       </div>
                       <span className={s.note}>Target {formatPercent(m.targetPct)}{m.state === 'warn' && ' · fix applied, not there yet'}</span>
@@ -156,7 +156,7 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
         <div className={s.pair}>
           <section className={s.panel} aria-label="Waiting for you">
             <div className={s.head}><h2 className={s.title}>Waiting for you</h2><span className={s.sub}>· {waits.length}</span></div>
-            {waits.length === 0 && <EmptyState size="sm" card tone="good" icon={CircleCheck} title="Nothing waiting for you">Requests that need your approval appear here.</EmptyState>}
+            {waits.length === 0 && <EmptyState card fill tone="good" icon={CircleCheck} title="Nothing waiting for you">Requests that need your approval appear here.</EmptyState>}
             {waits.map((w) => (
               <button key={w.key} type="button" className={s.task} onClick={() => onOpen(w.contract.id, WAIT_TAB[w.kind] && { tab: WAIT_TAB[w.kind] })}>
                 <span className={s.taskIcon} aria-hidden>{WAIT_ICON[w.kind]}</span>
@@ -168,7 +168,7 @@ export function Dashboard({ onOpen, onNew }: { onOpen: OpenContract; onNew: () =
           </section>
           <section className={s.panel} aria-label="Open overrun alerts">
             <div className={s.head}><h2 className={s.title}>Open overrun alerts</h2><span className={s.sub}>· {alerts.length}</span></div>
-            {alerts.length === 0 && <EmptyState size="sm" card tone="good" icon={BellRing} title="No open alerts">Margin and working capital are on plan.</EmptyState>}
+            {alerts.length === 0 && <EmptyState card fill tone="good" icon={BellRing} title="No open alerts">Margin and working capital are on plan.</EmptyState>}
             {alerts.map((a) => (
               <button key={a.key} type="button" className={s.task} onClick={() => onOpen(a.contract.id, { tab: a.kind === 'margin' ? 'pnl' : 'billing', view: a.view })} title={a.text}>
                 <span className={mergeClasses(s.taskIcon, s.taskIconBad)} aria-hidden>{a.kind === 'margin' ? <TrendingDown /> : <Wallet />}</span>

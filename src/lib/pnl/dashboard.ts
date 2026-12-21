@@ -36,12 +36,13 @@ export function dashboardTiles(data: PnlData, role: RoleKey) {
 // ── Overview: six charts, one row per sub-job ────────────────────────────────
 
 export type Compare = 'actual' | 'budget' | 'delta' | 'etc' | 'forecast';
-export const COMPARE: { key: Compare; label: string; note: string }[] = [
-  { key: 'actual', label: 'Actuals', note: 'Months with actuals posted' },
-  { key: 'budget', label: 'Budget', note: 'Whole contract' },
-  { key: 'delta', label: 'Delta', note: 'Forecast minus budget' },
-  { key: 'etc', label: 'ETC', note: 'Months left' },
-  { key: 'forecast', label: 'Forecast (Actuals + ETC)', note: 'Whole contract' },
+/** `about` ends the description of a chart: what the Compare choice shows */
+export const COMPARE: { key: Compare; label: string; note: string; about: string }[] = [
+  { key: 'actual', label: 'Actuals', note: 'Months with actuals posted', about: 'Now showing actuals: only the months posted so far.' },
+  { key: 'budget', label: 'Budget', note: 'Whole contract', about: 'Now showing the budget for the whole contract.' },
+  { key: 'delta', label: 'Delta', note: 'Forecast minus budget', about: 'Now showing the difference: forecast minus budget.' },
+  { key: 'etc', label: 'ETC', note: 'Months left', about: 'Now showing the estimate to complete: only the months left.' },
+  { key: 'forecast', label: 'Forecast (Actuals + ETC)', note: 'Whole contract', about: 'Now showing the whole contract: actuals so far plus the forecast for the months left.' },
 ];
 
 export interface Slicers { contracts: string[]; services: string[]; hods: HodKey[] }
@@ -105,11 +106,11 @@ export function weighted(rows: OverviewRow[], f: (r: OverviewRow) => number): nu
 // ── Trend and margin by contract ─────────────────────────────────────────────
 
 export type Metric = 'manpowerPct' | 'cost' | 'margin' | 'cash';
-export const METRICS: { key: Metric; label: string }[] = [
-  { key: 'manpowerPct', label: 'Manpower as % of revenue' },
-  { key: 'cost', label: 'Total cost a month' },
-  { key: 'margin', label: 'Accumulated margin' },
-  { key: 'cash', label: 'Accumulated cash' },
+export const METRICS: { key: Metric; label: string; about: string }[] = [
+  { key: 'manpowerPct', label: 'Manpower as % of revenue', about: 'Manpower cost each month as a share of that month’s revenue. Lower is better.' },
+  { key: 'cost', label: 'Total cost a month', about: 'All costs added up for each month.' },
+  { key: 'margin', label: 'Accumulated margin', about: 'Revenue minus cost, added up month after month from the start.' },
+  { key: 'cash', label: 'Accumulated cash', about: 'Invoices sent minus cost paid, added up month after month from the start. Invoices go out the month after the work. Below zero means working capital is needed.' },
 ];
 
 export interface Trend { months: string[]; posted: number; values: number[]; budget: number[] | null; unit: '' | '%' }
