@@ -4,8 +4,10 @@ import type { PnlData, RoleKey } from '../types/pnl';
 import { PnlContext, type PnlStore } from './pnlStore';
 
 /** Change the number when the saved shape changes: older saved data is then ignored. */
-const STORAGE_KEY = 'contract-pnl:v4';
-/** Saved before the extra sample contracts: those and the pins are added to it once */
+const STORAGE_KEY = 'contract-pnl:v5';
+/** Saved before the contract that is ready and the extra won bids: those are added to it once */
+const V4_KEY = 'contract-pnl:v4';
+/** Saved before any of the extra sample contracts: those and the pins are added to it once */
 const OLDER_KEYS = ['contract-pnl:v3', 'contract-pnl:v2'];
 const OLDER_PINS = ['TFM-27-0012', 'SS-27-0031'];
 
@@ -16,6 +18,11 @@ function load(): Saved {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as Saved;
+    const v4 = localStorage.getItem(V4_KEY);
+    if (v4) {
+      const saved = JSON.parse(v4) as Saved;
+      return { ...saved, data: addMoreContracts(saved.data) };
+    }
     const older = OLDER_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
     if (older) {
       const saved = JSON.parse(older) as Saved;

@@ -1,5 +1,5 @@
 import { Button, CounterBadge, Popover, PopoverSurface, PopoverTrigger, Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Check, ChevronLeft, ChevronRight, FileSpreadsheet, Lightbulb, MoveHorizontal, Percent, RotateCcw, ScrollText, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Lightbulb, MoveHorizontal, Percent, RotateCcw, ScrollText, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { exportCsv } from '../../lib/csv';
 import { formatDateTime } from '../../lib/format';
@@ -11,7 +11,7 @@ import { formatK, formatNumber, formatPercent, formatWholeK, monthAt, monthLong,
 import { COST_LINES, ROLE_NAMES } from '../../lib/pnl/reference';
 import { useNotify } from '../../lib/toast';
 import { usePnl } from '../../state/pnlStore';
-import type { CostLineKey } from '../../types/pnl';
+import type { CostLineKey, LineKey } from '../../types/pnl';
 import { KeyFigures } from '../pnl/KeyFigures';
 import { NumberField } from '../pnl/NumberField';
 import { RequestTable } from '../pnl/RequestTable';
@@ -28,14 +28,15 @@ const useStyles = makeStyles({
   left: { '& .n': { textAlign: 'left', whiteSpace: 'nowrap' }, '& .n input': { textAlign: 'left' }, '& .sep': { paddingLeft: '18px' } },
   strip: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(max-content, 1fr)', gap: '14px', overflowX: 'auto', padding: '11px 12px 2px 2px' },
   chip: {
-    position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px', padding: '0 10px', borderRadius: '10px', border: `1px dashed ${tokens.colorNeutralStroke1}`, backgroundColor: tokens.colorNeutralBackground1, color: 'inherit', font: 'inherit', fontSize: '13px', cursor: 'pointer',
+    position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '46px', padding: '2px 10px 0', borderRadius: '10px', border: `1px dashed ${tokens.colorNeutralStroke1}`, backgroundColor: tokens.colorNeutralBackground1, color: 'inherit', font: 'inherit', fontSize: '13px', cursor: 'pointer',
     transitionProperty: 'box-shadow, background-color', transitionDuration: '150ms',
     ':hover': { boxShadow: tokens.shadow4 }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}` },
   },
   posted: { borderTopStyle: 'solid', borderRightStyle: 'solid', borderBottomStyle: 'solid', borderLeftStyle: 'solid', backgroundColor: tokens.colorNeutralBackground3 },
   chipOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2, ':hover': { backgroundColor: tokens.colorBrandBackground2 } },
-  // The month, with how far it is from the budget in a badge that cuts into the top right corner, like a notification. Posted months are grey with a solid border.
-  when: { fontSize: '12px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
+  // The month and what its figures are: budget, forecast or actual. Its margin is in a badge that cuts into the top right corner, green or red against the budget. Posted months are grey with a solid border.
+  kind: { fontSize: '10px', lineHeight: '13px', color: tokens.colorNeutralForeground3, whiteSpace: 'nowrap' },
+  when: { fontSize: '12px', lineHeight: '16px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
   gap: { position: 'absolute', right: '-9px', top: '-9px', display: 'inline-flex', alignItems: 'center', gap: '3px', height: '17px', padding: '0 6px', boxSizing: 'border-box', borderRadius: '999px', backgroundColor: 'var(--delta-up)', fontSize: '10px', lineHeight: '17px', fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: tokens.colorStatusSuccessForeground1 },
   arrow: { fontSize: '7px' },
   gapBad: { backgroundColor: 'var(--delta-down)', color: tokens.colorStatusDangerForeground1 },
@@ -95,7 +96,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
 
   const editMonth = (line: CostLineKey, m: number, v: number) => update((d) => editForecast(d, c.id, (x) => setMonth(x, c.id, view, line, m, v, role)));
   const editRest = (line: CostLineKey, v: number) => { update((d) => editForecast(d, c.id, (x) => setMonthsLeft(x, c.id, view, line, v, role))); notify('Spread over the months left'); };
-  const changed = (line: CostLineKey, m: number) => subJobIds(b, view).some((id) => b.manual(id, line, m) !== undefined);
+  const changed = (line: LineKey, m: number) => subJobIds(b, view).some((id) => b.manual(id, line, m) !== undefined);
 
   const exportSheet = () => {
     const rows: [string, number[]][] = [
@@ -118,25 +119,34 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
   ];
 
   const isActual = month < posted;
+  /** A month card shows the budget until someone changes the forecast of that month, and the actuals once they are posted */
+  const kindOf = (m: number) => (m < posted ? 'Actual' : changed('rev', m) || COST_LINES.some((l) => changed(l.key, m)) ? 'Forecast' : 'Budget');
+  const pctOf = (margin: number, revenue: number) => (revenue ? formatPercent((margin / revenue) * 100) : '–');
   const monthView = (
     <>
       <div className={s.strip} role="tablist" aria-label="Months">
         {span(n, (m) => {
-          const g = p.margin[m] - p.marginBudget[m];
+          const kind = kindOf(m);
+          const forecast = pctOf(p.margin[m], p.revenue[m]);
+          const budget = pctOf(p.marginBudget[m], p.revenueBudget[m]);
+          const g = kind === 'Budget' ? 0 : p.margin[m] - p.marginBudget[m];
           const bad = g < -0.5;
-          const kind = m < posted ? 'Actual' : 'Forecast';
-          const gapText = bad ? `${formatNumber(-g)} below budget` : g > 0.5 ? `${formatNumber(g)} above budget` : 'on plan';
+          const pct = kind === 'Budget' ? budget : forecast;
+          // The run rate can already differ from the budget: the card says so when you point at it
+          const about = kind !== 'Budget' ? `margin ${pct}, ${bad ? `${formatNumber(-g)} below budget` : g > 0.5 ? `${formatNumber(g)} above budget` : 'same as the budget'}`
+            : `margin ${pct}${forecast === budget ? '' : `, forecast now ${forecast}`}`;
           return (
-            <button key={m} type="button" role="tab" aria-selected={m === month} title={`${kind}: margin ${gapText}`} aria-label={`${monthShort(at(m))}, ${kind}, margin ${gapText}`} className={mergeClasses(s.chip, m < posted && s.posted, m === month && s.chipOn)} onClick={() => setMonthOpen(m)}>
+            <button key={m} type="button" role="tab" aria-selected={m === month} title={`${kind}: ${about}`} aria-label={`${monthShort(at(m))}, ${kind}, ${about}`} className={mergeClasses(s.chip, m < posted && s.posted, m === month && s.chipOn)} onClick={() => setMonthOpen(m)}>
               <span className={s.when}>{monthShort(at(m))}</span>
-              <span className={mergeClasses(s.gap, bad && s.gapBad)}>{bad ? <><span className={s.arrow}>▼</span>{formatNumber(-g)}</> : g > 0.5 ? <><span className={s.arrow}>▲</span>{formatNumber(g)}</> : <Check size={10} strokeWidth={3} />}</span>
+              <span className={s.kind}>{kind}</span>
+              <span className={mergeClasses(s.gap, bad && s.gapBad)}>{Math.abs(g) > 0.5 && <span className={s.arrow}>{bad ? '▼' : '▲'}</span>}{pct}</span>
             </button>
           );
         })}
       </div>
       <div className={s.cols}>
         <section className={t.box} aria-label={monthLong(at(month))}>
-          <div className={t.between}><span className={t.row}><h3 className={t.title}>{monthLong(at(month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Forecast'}</Chip></span>{isActual ? <span className={t.muted}>Posted from D365, WMS and HCM. Read only.</span> : canEdit && <EditHint />}</div>
+          <div className={t.between}><span className={t.row}><h3 className={t.title}>{monthLong(at(month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip></span>{isActual ? <span className={t.muted}>Posted from D365, WMS and HCM. Read only.</span> : canEdit && <EditHint />}</div>
           <div className={t.scroll}>
             <table className={mergeClasses(t.table, s.left)}>
               <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">{isActual ? 'Actual' : 'Forecast'}</th><th className="n">Difference</th><th className="n sep">Contract forecast</th><th className="n">Against contract budget</th></tr></thead>

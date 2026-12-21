@@ -193,6 +193,8 @@ export interface WonBid {
   file: string;
   roles: BudgetTotal['roles'];
   costs: BudgetTotal['costs'];
+  /** The services in the bid, with their share of the revenue. Each becomes a sub-job. */
+  services?: [service: string, share: number][];
 }
 
 /** Everything the prototype keeps: one array per table. */

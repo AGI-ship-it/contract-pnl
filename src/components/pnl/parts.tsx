@@ -54,7 +54,7 @@ export const useParts = makeStyles({
   stopDone: { color: tokens.colorStatusSuccessForeground1 },
   stopNo: { color: tokens.colorStatusDangerForeground1 },
   // Pick one of several records
-  choices: { display: 'flex', flexDirection: 'column', gap: '8px' },
+  choices: { maxHeight: 'min(52vh, 480px)', overflowY: 'auto', padding: '2px', display: 'flex', flexDirection: 'column', gap: '8px' },
   choice: { display: 'flex', alignItems: 'flex-start', gap: '4px', padding: '10px 12px 10px 6px', borderRadius: '10px', border: `1px solid ${tokens.colorNeutralStroke2}`, cursor: 'pointer', ':hover': { backgroundColor: tokens.colorNeutralBackground3 } },
   choiceOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2 },
   choiceText: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, paddingTop: '4px' },

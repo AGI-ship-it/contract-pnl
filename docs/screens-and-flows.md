@@ -20,7 +20,7 @@ Header: contract number, client, status, stage bar (Create → Sub-jobs and budg
 ### Stage: In delivery — tabs
 - **P&L** (default)
   - Top tiles: Budgeted margin, Forecast margin, Working capital needed, Cash margin.
-  - Month strip: one chip per month (Actual / Forecast, margin against budget). Click a month to open it.
+  - Month strip: one chip per month with its margin: Budget until someone changes the forecast of that month, then Forecast, and Actual once posted. Forecast and Actual are green or red against the budget. Click a month to open it.
   - **Month view** (default): rows = Revenue earned, Manpower (Salaries, Overtime, Medical and leave, Visa and insurance), Subcontractors, Material, Other direct cost, Camps, Transport. Columns = Budget, Forecast, Difference | Whole contract forecast, Against contract budget.
   - **Full year view**: same rows; Budget, Actual to date, Forecast for months left, Total, Difference.
   - "See every month in a grid": the Excel-like sheet with Budgeted, Actual and forecast, and Working capital blocks, plus the "After the end" column.

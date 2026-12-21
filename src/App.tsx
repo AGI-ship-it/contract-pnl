@@ -124,7 +124,7 @@ function Shell({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: () =
         <DialogSurface>
           <DialogBody>
             <DialogTitle>Reset demo data?</DialogTitle>
-            <DialogContent>This clears every change you made and restores the four sample contracts.</DialogContent>
+            <DialogContent>This clears every change you made and restores the sample contracts and won bids.</DialogContent>
             <DialogActions>
               <Button onClick={() => setResetOpen(false)}>Cancel</Button>
               <Button appearance="primary" onClick={() => { reset(); setRecent([]); go('dashboard'); setResetOpen(false); notify('Demo data reset'); }}>Reset</Button>

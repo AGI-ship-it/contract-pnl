@@ -1,10 +1,8 @@
 /** The four sample contracts of the prototype. Invented figures, in AED thousand. */
 import type { BudgetLine, ManpowerRole, PnlData, SubJob, WonBid } from '../types/pnl.ts';
-import { MORE_SEEDS } from './moreContracts.ts';
+import { MORE_BIDS, MORE_SEEDS } from './moreContracts.ts';
 import { postNextMonth } from './postActuals.ts';
-import { DEFAULTS, type Roles, type Seed, type SeedJob } from './seed.ts';
-
-const rolesOf = (roles: Roles) => roles.map(([role, headcount, costPerHead]) => ({ role, headcount, costPerHead }));
+import { DEFAULTS, rolesOf, type Seed, type SeedJob } from './seed.ts';
 
 const SEEDS: Seed[] = [
   {
@@ -70,14 +68,16 @@ const WON_BIDS: WonBid[] = [
 ];
 
 /** The four contracts of the prototype, with the first months posted. The tests compare these with it. */
-export function createMockData(seeds: Seed[] = SEEDS): PnlData {
+export function createMockData(seeds: Seed[] = SEEDS, bids: WonBid[] = WON_BIDS): PnlData {
+  /** The signed budget of a contract made from a bid */
+  const signed = (s: Seed) => { const from = bids.find((b) => b.id === s.contract.wonBid); return from && { file: from.file, total: { roles: from.roles, costs: from.costs } }; };
   const jobId = (s: Seed, j: SeedJob) => `${s.contract.id}-${j.code}`;
   const versionId = (s: Seed) => `${s.contract.id}-v1`;
   const withBudget = seeds.filter((s) => s.jobs.some((j) => j.costs));
   let data: PnlData = {
     contracts: seeds.map((s) => ({ ...s.contract })),
     subJobs: seeds.flatMap((s) => s.jobs.map((j): SubJob => ({ id: jobId(s, j), contractId: s.contract.id, code: j.code, service: j.service, hod: j.hod, revenueShare: j.share, approval: j.approval }))),
-    budgetVersions: withBudget.map((s) => ({ id: versionId(s), contractId: s.contract.id, version: 1, status: ['Active', 'Completed'].includes(s.contract.status) ? 'Approved' : 'Waiting', needsHeadOfFinance: false })),
+    budgetVersions: withBudget.map((s) => ({ id: versionId(s), contractId: s.contract.id, version: 1, status: ['Ready', 'Active', 'Completed'].includes(s.contract.status) ? 'Approved' : 'Waiting', needsHeadOfFinance: false, ...signed(s) })),
     budgetLines: seeds.flatMap((s) => s.jobs.flatMap((j) => Object.entries(j.costs ?? {}).map(([costLine, monthlyAmount]) => ({ subJobId: jobId(s, j), costLine: costLine as BudgetLine['costLine'], monthlyAmount, budgetVersionId: versionId(s) })))),
     manpower: seeds.flatMap((s) => s.jobs.flatMap((j) => rolesOf(j.roles ?? []).map((r): ManpowerRole => ({ subJobId: jobId(s, j), ...r })))),
     actuals: [], headcounts: [], forecast: [],
@@ -86,7 +86,7 @@ export function createMockData(seeds: Seed[] = SEEDS): PnlData {
       steps: [{ role: 'commercial', status: 'Approved' }, { role: 'headFinance', status: 'Pending' }],
     }],
     workingCapital: [], staff: [],
-    wonBids: structuredClone(WON_BIDS),
+    wonBids: structuredClone(bids),
     gaps: [], changes: [], alertStatus: {},
     log: seeds.flatMap((s) => s.log.map(([timestamp, actor, summary, type], i) => ({ id: `${s.contract.id}-log-${i}`, recordId: s.contract.id, type, actor, timestamp, summary }))),
   };
@@ -94,20 +94,21 @@ export function createMockData(seeds: Seed[] = SEEDS): PnlData {
   return data;
 }
 
-/** What the app starts with: the prototype's four contracts, five more in delivery and one completed. */
-export const createSampleData = () => createMockData([...SEEDS, ...MORE_SEEDS]);
+/** What the app starts with: the prototype's four contracts, one ready to activate, five more in delivery and one completed. */
+export const createSampleData = () => createMockData([...SEEDS, ...MORE_SEEDS], [...WON_BIDS, ...MORE_BIDS]);
 
 /** One contract of every stage, in stage order: what the Pinned menu starts with */
 export const PINNED = ['TFM-27-0016', 'TFM-27-0015', 'TFM-27-0012', 'TFM-26-0008'];
 
-/** Add the extra sample contracts to data saved before they existed. Everything the user did stays. */
+/** Add the extra sample contracts and won bids to data saved before they existed. Everything the user did stays. */
 export function addMoreContracts(data: PnlData): PnlData {
-  const more = createMockData(MORE_SEEDS.filter((s) => !data.contracts.some((c) => c.id === s.contract.id)));
+  const more = createMockData(MORE_SEEDS.filter((s) => !data.contracts.some((c) => c.id === s.contract.id)), MORE_BIDS);
   return {
     ...data,
     contracts: [...data.contracts, ...more.contracts], subJobs: [...data.subJobs, ...more.subJobs],
     budgetVersions: [...data.budgetVersions, ...more.budgetVersions], budgetLines: [...data.budgetLines, ...more.budgetLines],
     manpower: [...data.manpower, ...more.manpower], actuals: [...data.actuals, ...more.actuals], headcounts: [...data.headcounts, ...more.headcounts],
+    wonBids: [...data.wonBids, ...more.wonBids.filter((b) => !data.wonBids.some((x) => x.id === b.id))],
     log: [...data.log, ...more.log],
   };
 }

@@ -8,3 +8,5 @@ export interface SeedJob { code: string; service: string; hod: HodKey; share: nu
 export interface Seed { contract: Contract; posted: number; jobs: SeedJob[]; log: [date: string, who: string, text: string, type: ActivityType][] }
 
 export const DEFAULTS = { startMonth: '2027-01-01', months: 12, daysToInvoice: 10, daysToCollect: 60, approvedWorkingCapital: 1000, monthsPosted: 0, invoicing: 'Monthly, equal' as const, owner: 'Commercial team' };
+
+export const rolesOf = (roles: Roles) => roles.map(([role, headcount, costPerHead]) => ({ role, headcount, costPerHead }));

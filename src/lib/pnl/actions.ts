@@ -65,6 +65,7 @@ const SOFT: [string, HodKey] = ['Soft services (cleaning)', 'hodSoft'];
 const MEP: [string, HodKey] = ['MEP maintenance', 'hodMep'];
 export function createFromBid(data: PnlData, bid: WonBid, by: RoleKey) {
   const { name, client, type, startMonth, months, value } = bid;
+  if (bid.services) return addContract(data, { name, client, type, startMonth, months, value }, bid.services.map(([service, share]) => [service, SERVICES.find((x) => x.name === service)!.hod, share]), by, bid.id);
   const single = /clean|residen/i.test(name) ? SOFT : MEP;
   return addContract(data, { name, client, type, startMonth, months, value }, type === 'Total FM' ? [[...SOFT, 50], [...MEP, 50]] : [[...single, 100]], by, bid.id);
 }

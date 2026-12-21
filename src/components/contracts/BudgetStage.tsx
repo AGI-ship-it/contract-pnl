@@ -18,6 +18,8 @@ import { BidDialog, CopyDialog, HandDialog, NO_BID_NOTE } from './budgetDialogs'
 import { HOD_OPTIONS } from './options';
 
 const useStyles = makeStyles({
+  // Figures sit under their left aligned headings, as in the P&L
+  left: { '& .n': { textAlign: 'left' } },
   steps: { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' },
   step: {
     width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer', borderRadius: '10px',
@@ -118,7 +120,7 @@ function BudgetSteps({ contract: c }: { contract: Contract }) {
       <h3 className={s.title}>Split by sub-job</h3>
       <p className={s.muted}>Each sub-job gets its share of revenue and budget, and one HOD who owns its P&L.</p>
       <div className={s.scroll}>
-        <table className={s.table}>
+        <table className={mergeClasses(s.table, x.left)}>
           <thead><tr><th>Job code</th><th>Service</th><th>HOD</th><th className="n">Share %</th><th className="n">Revenue a month</th><th className="n">Cost a month</th><th className="n">Margin</th><th aria-label="Remove" /></tr></thead>
           <tbody>
             {jobs.map((j) => {
