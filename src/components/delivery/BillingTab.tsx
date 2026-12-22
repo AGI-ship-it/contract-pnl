@@ -111,7 +111,7 @@ export function BillingTab({ contract: c, view, picker }: TabProps) {
       <div className={s.two}>
         <section className={s.box} aria-label={`Cash in ${monthLong(monthAt(c, month))}`}>
           <span className={s.row}><h3 className={s.title}>{monthLong(monthAt(c, month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip></span>
-          <table className={s.table}>
+          <table className={mergeClasses(s.table, s.cols)}>
             <thead><tr><th>{THOUSAND}</th><th className="n"><Kind kind="Budget" /></th><th className="n"><Kind kind={isActual ? 'Actual' : 'Forecast'} /></th><th className="n">Difference</th></tr></thead>
             <tbody>
               {line(isActual ? 'Collected' : 'Expected collection', p.invoicePlan[month], p.collected[month], { up: true, edit: true })}

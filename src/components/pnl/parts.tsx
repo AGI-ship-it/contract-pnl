@@ -7,6 +7,12 @@ import { formatExact, formatK, formatNumber } from '../../lib/pnl/format';
 export const useParts = makeStyles({
   // Boxes on the page
   box: { backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: '12px', padding: '16px 18px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' },
+  // Thin lines between columns, as in a sheet. A column with its own thick line (.sep) keeps just that one.
+  cols: {
+    '& th:not(:last-child), & td:not(:last-child)': { borderRight: `1px solid ${tokens.colorNeutralStroke3}` },
+    '& th:has(+ .sep), & td:has(+ .sep)': { borderRight: 'none' },
+    '& th, & td': { paddingLeft: '8px', paddingRight: '8px' },
+  },
   // More room around a wide table
   roomy: { padding: '20px 24px' },
   stack: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 },

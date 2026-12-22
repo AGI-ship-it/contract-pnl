@@ -26,6 +26,9 @@ const useStyles = makeStyles({
     '& th.fz': { zIndex: 3, backgroundColor: tokens.colorBrandBackground },
     // The edge of the frozen columns (Total, or the last frozen month): a faint line, and a light shadow once months scroll under it
     '& .edge': { borderRight: `1px solid ${tokens.colorNeutralStroke2}` },
+    // A thin line between every month column, as in a sheet (the frozen edge keeps its own line)
+    '& .col': { borderRight: `1px solid ${tokens.colorNeutralStroke3}` },
+    '& th.col': { borderRight: '1px solid rgba(255, 255, 255, 0.16)' },
     '& th.edge': { borderRight: '1px solid rgba(255, 255, 255, 0.22)' },
     '& .edge::after': {
       content: '""', position: 'absolute', top: 0, bottom: 0, right: '-13px', width: '12px', pointerEvents: 'none', opacity: 0,
@@ -127,7 +130,7 @@ export function MonthTable({ contract: c, label, posted, rows, }: { contract: Co
   const isFz = (m: number) => frozen.includes(m);
   const last = frozen.length ? frozen[frozen.length - 1] : -1;
   const fz = (m: number) => (isFz(m) ? { left: `var(--fz${m})` } : undefined);
-  const fzCls = (m: number) => cx(isFz(m) && 'fz', m === last && 'edge');
+  const fzCls = (m: number) => cx(isFz(m) && 'fz', m === last && 'edge', m !== last && 'col');
   const pin = (m: number) => {
     const actual = m < posted;
     // An actual month freezes as part of the actuals. While forecast months are frozen, the actuals stay frozen with them.

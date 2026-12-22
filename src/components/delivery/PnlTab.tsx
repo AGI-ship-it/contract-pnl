@@ -139,7 +139,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
         <section className={t.box} aria-label={monthLong(at(month))}>
           <div className={t.between}><span className={t.row}><h3 className={t.title}>{monthLong(at(month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip>{!isActual && forecastNow !== pctOf(p.marginBudget[month], p.revenueBudget[month]) && <Chip tone={monthGap < -0.5 ? 'bad' : monthGap > 0.5 ? 'good' : 'neutral'}>Forecast {forecastNow}</Chip>}</span>{isActual ? <span className={t.muted}>Posted from D365, WMS and HCM. Read only.</span> : canEdit && <EditHint />}</div>
           <div className={t.scroll}>
-            <table className={mergeClasses(t.table, s.left)}>
+            <table className={mergeClasses(t.table, t.cols, s.left)}>
               <thead><tr><th>{THOUSAND}</th><th className="n"><Kind kind="Budget" /></th><th className="n"><Kind kind={isActual ? 'Actual' : 'Forecast'} /></th><th className="n">Difference</th><th className="n sep"><span className={s.tipHead}>Contract forecast<InfoTip inline label="Contract forecast">{how}</InfoTip></span></th><th className="n">Against contract budget</th></tr></thead>
               <tbody>{rows((name, v, bud, o = {}) => (
                 <tr key={name} className={o.cls}>
@@ -169,7 +169,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
       <section className={t.box} aria-label="Full contract">
         <span className={t.row}><h3 className={t.title}>Full contract</h3><Chip>{n} months · {posted} posted</Chip></span>
         <div className={t.scroll}>
-          <table className={mergeClasses(t.table, s.left)}>
+          <table className={mergeClasses(t.table, t.cols, s.left)}>
             <thead><tr><th>{THOUSAND}</th><th className="n"><Kind kind="Budget" /></th><th className="n"><Kind kind="Actual">Actual ({posted} {posted === 1 ? 'month' : 'months'})</Kind></th><th className="n"><span className={s.tipHead}><Kind kind="Forecast">Forecast ({left} {left === 1 ? 'month' : 'months'} left)</Kind><InfoTip inline label="Forecast">{how}</InfoTip></span></th><th className="n sep">Full contract</th><th className="n">Difference</th></tr></thead>
             <tbody>{rows((name, v, bud, o = {}) => (
               <tr key={name} className={o.cls}>
