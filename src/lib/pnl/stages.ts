@@ -64,7 +64,7 @@ export function stageChecks(data: PnlData, c: Contract, stage: number): Check[] 
 export function nextStep(data: PnlData, c: Contract): { text: string; role: RoleKey; by: string } | null {
   const one = (text: string, role: RoleKey, by = ROLE_NAMES[role]) => ({ text, role, by });
   switch (c.status) {
-    case 'New': return one('Fill in the contract details, then move to step 2', 'commercial');
+    case 'New': return one('Fill in the contract details, then move to Sub Jobs & Budget', 'commercial');
     case 'Draft': return one('Connect the budget, split it into sub-jobs, then send it for approval', 'commercial');
     case 'Waiting': {
       const waiting = jobsOf(data, c.id).filter((j: SubJob) => j.approval === 'Waiting');

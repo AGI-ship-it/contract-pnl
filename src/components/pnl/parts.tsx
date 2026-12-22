@@ -1,18 +1,22 @@
 /** Small pieces shared by the contract form, the delivery tabs and the approval pages. */
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Option, Radio, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ChevronDown, ChevronRight, CircleCheck, Info, Paperclip, TriangleAlert, X } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { ChevronDown, ChevronRight, CircleCheck, Info, Lock, Paperclip, TriangleAlert, X } from 'lucide-react';
+import { createContext, type ReactElement, type ReactNode } from 'react';
 import { formatExact, formatK, formatNumber } from '../../lib/pnl/format';
 
 export const useParts = makeStyles({
   // Boxes on the page
   box: { backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: '12px', padding: '16px 18px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' },
+  // More room around a wide table
+  roomy: { padding: '20px 24px' },
   stack: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 },
   row: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' },
   between: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' },
   grow: { flex: 1 },
   title: { fontSize: '15px', lineHeight: '22px', fontWeight: tokens.fontWeightSemibold, margin: 0 },
   muted: { fontSize: '13px', lineHeight: '18px', color: tokens.colorNeutralForeground3, margin: 0 },
+  bid: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
+  linked: { display: 'inline-flex', alignItems: 'center', gap: '5px', '& > svg': { color: tokens.colorBrandForeground1 } },
   text: { fontSize: '14px', lineHeight: '20px', margin: 0 },
   bad: { color: tokens.colorStatusDangerForeground1 },
   good: { color: tokens.colorStatusSuccessForeground1 },
@@ -30,7 +34,7 @@ export const useParts = makeStyles({
     '& td': { padding: '8px 10px', borderBottom: `1px solid ${tokens.colorNeutralStroke3}` },
     '& tr:last-child td': { borderBottom: 'none' },
     '& tbody tr:not(.sec):hover td': { backgroundColor: tokens.colorNeutralBackground2 },
-    '& .n': { textAlign: 'right', whiteSpace: 'nowrap' },
+    '& .n': { textAlign: 'left', whiteSpace: 'nowrap' },
     '& .ind': { paddingLeft: '26px' },
     '& .sep': { borderLeft: `2px solid ${tokens.colorNeutralStroke2}` },
     '& tr.tot td': { fontWeight: tokens.fontWeightSemibold },
@@ -46,6 +50,7 @@ export const useParts = makeStyles({
   noticeBad: { backgroundColor: tokens.colorStatusDangerBackground1, '& > svg': { flexShrink: 0, marginTop: '1px', color: tokens.colorStatusDangerForeground1 } },
   noticeWarn: { backgroundColor: tokens.colorStatusWarningBackground1, '& > svg': { flexShrink: 0, marginTop: '1px', color: tokens.colorStatusWarningForeground1 } },
   noticeGood: { backgroundColor: tokens.colorNeutralBackground3, '& > svg': { flexShrink: 0, marginTop: '1px', color: tokens.colorStatusSuccessForeground1 } },
+  noticeLock: { backgroundColor: tokens.colorNeutralBackground3, color: tokens.colorNeutralForeground2, '& > svg': { flexShrink: 0, marginTop: '1px', color: tokens.colorNeutralForeground3 } },
   noticeText: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' },
   // Approval route
   route: { display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '12px', color: tokens.colorNeutralForeground3 },
@@ -62,13 +67,23 @@ export const useParts = makeStyles({
   file: { display: 'inline-flex', alignItems: 'center', gap: '4px', '& svg': { width: '13px', height: '13px', flexShrink: 0 } },
 });
 
+/** The contract's bottom bar. A stage puts its own buttons there with a portal, so they sit on one line with the rest. */
+export const StageBar = createContext<{ slot: HTMLElement | null; backToCreate: () => void }>({ slot: null, backToCreate: () => {} });
+
+/** The same marks as the month headings: a tick for an actual month, a dart for a forecast, money for a month still at budget */
+export const KIND_ICON: Record<string, string> = { Actual: '✅', Forecast: '🎯', Budget: '💰' };
+export function Kind({ kind, children }: { kind: string; children?: ReactNode }) {
+  const icon = KIND_ICON[kind];
+  return <>{icon && <span aria-hidden style={{ fontSize: kind === 'Forecast' ? '15px' : '12px', lineHeight: 1, marginRight: '4px', verticalAlign: '-1px' }}>{icon}</span>}{children ?? kind}</>;
+}
+
 export const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
-export function Notice({ tone = 'info', children, action }: { tone?: 'info' | 'bad' | 'warn' | 'good'; children: ReactNode; action?: ReactNode }) {
+export function Notice({ tone = 'info', children, action }: { tone?: 'info' | 'bad' | 'warn' | 'good' | 'lock'; children: ReactNode; action?: ReactNode }) {
   const s = useParts();
   return (
-    <div className={mergeClasses(s.notice, tone === 'bad' && s.noticeBad, tone === 'warn' && s.noticeWarn, tone === 'good' && s.noticeGood)}>
-      {tone === 'info' ? <Info size={17} /> : tone === 'good' ? <CircleCheck size={17} /> : <TriangleAlert size={17} />}
+    <div className={mergeClasses(s.notice, tone === 'bad' && s.noticeBad, tone === 'warn' && s.noticeWarn, tone === 'good' && s.noticeGood, tone === 'lock' && s.noticeLock)}>
+      {tone === 'info' ? <Info size={17} /> : tone === 'lock' ? <Lock size={17} /> : tone === 'good' ? <CircleCheck size={17} /> : <TriangleAlert size={17} />}
       <div className={s.noticeText}>{children}</div>
       {action}
     </div>
@@ -131,7 +146,7 @@ export function FileName({ children }: { children: ReactNode }) {
 
 /** A dropdown for one value. With `field`, the label shows above it. */
 export function Pick<K extends string>({ label, field, value, options, onChange, disabled, width, required }: {
-  label: string; field?: boolean; value: K; options: { key: K; label: string; disabled?: boolean }[]; onChange: (k: K) => void; disabled?: boolean; width?: number; required?: boolean;
+  label: string; field?: boolean; value: K; options: { key: K; label: string; disabled?: boolean }[]; onChange: (k: K) => void; disabled?: boolean; width?: number | string; required?: boolean;
 }) {
   const box: ReactElement = (
     <Dropdown aria-label={field ? undefined : label} style={{ minWidth: 0, width: width ?? (field ? '100%' : 200) }} expandIcon={<ChevronDown size={16} />} disabled={disabled}

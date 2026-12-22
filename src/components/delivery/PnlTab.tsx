@@ -16,7 +16,7 @@ import { InfoTip } from '../pnl/InfoTip';
 import { KeyFigures } from '../pnl/KeyFigures';
 import { NumberField } from '../pnl/NumberField';
 import { RequestTable } from '../pnl/RequestTable';
-import { Diff, Notice, Route, cx, signedK, useParts } from '../pnl/parts';
+import { Diff, Kind, Notice, Route, cx, signedK, useParts } from '../pnl/parts';
 import { Chip, Toggle } from '../ui';
 import { AdjustPanel } from './AdjustPanel';
 import type { TabProps } from './Delivery';
@@ -140,7 +140,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
           <div className={t.between}><span className={t.row}><h3 className={t.title}>{monthLong(at(month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip>{!isActual && forecastNow !== pctOf(p.marginBudget[month], p.revenueBudget[month]) && <Chip tone={monthGap < -0.5 ? 'bad' : monthGap > 0.5 ? 'good' : 'neutral'}>Forecast {forecastNow}</Chip>}</span>{isActual ? <span className={t.muted}>Posted from D365, WMS and HCM. Read only.</span> : canEdit && <EditHint />}</div>
           <div className={t.scroll}>
             <table className={mergeClasses(t.table, s.left)}>
-              <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">{isActual ? 'Actual' : 'Forecast'}</th><th className="n">Difference</th><th className="n sep"><span className={s.tipHead}>Contract forecast<InfoTip inline label="Contract forecast">{how}</InfoTip></span></th><th className="n">Against contract budget</th></tr></thead>
+              <thead><tr><th>{THOUSAND}</th><th className="n"><Kind kind="Budget" /></th><th className="n"><Kind kind={isActual ? 'Actual' : 'Forecast'} /></th><th className="n">Difference</th><th className="n sep"><span className={s.tipHead}>Contract forecast<InfoTip inline label="Contract forecast">{how}</InfoTip></span></th><th className="n">Against contract budget</th></tr></thead>
               <tbody>{rows((name, v, bud, o = {}) => (
                 <tr key={name} className={o.cls}>
                   <td className={cx(o.indent && 'ind')}>{name}</td><td className="n">{formatExact(bud[month])}</td>
@@ -170,7 +170,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
         <span className={t.row}><h3 className={t.title}>Full contract</h3><Chip>{n} months · {posted} posted</Chip></span>
         <div className={t.scroll}>
           <table className={mergeClasses(t.table, s.left)}>
-            <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">Actual ({posted} {posted === 1 ? 'month' : 'months'})</th><th className="n"><span className={s.tipHead}>Forecast ({left} {left === 1 ? 'month' : 'months'} left)<InfoTip inline label="Forecast">{how}</InfoTip></span></th><th className="n sep">Full contract</th><th className="n">Difference</th></tr></thead>
+            <thead><tr><th>{THOUSAND}</th><th className="n"><Kind kind="Budget" /></th><th className="n"><Kind kind="Actual">Actual ({posted} {posted === 1 ? 'month' : 'months'})</Kind></th><th className="n"><span className={s.tipHead}><Kind kind="Forecast">Forecast ({left} {left === 1 ? 'month' : 'months'} left)</Kind><InfoTip inline label="Forecast">{how}</InfoTip></span></th><th className="n sep">Full contract</th><th className="n">Difference</th></tr></thead>
             <tbody>{rows((name, v, bud, o = {}) => (
               <tr key={name} className={o.cls}>
                 <td className={cx(o.indent && 'ind')}>{name}</td><td className="n">{formatExact(sum(bud))}</td><td className="n">{formatExact(sum(v.slice(0, posted)))}</td>
@@ -209,7 +209,7 @@ export function PnlTab({ contract: c, view, picker }: TabProps) {
     return {
       status,
       info: <>{status}{more && <><br />{more}</>}</>,
-      action: a && margin && canEdit ? (close: () => void) => <Button size="small" icon={<Lightbulb size={14} color="#D99A00" fill="#FFD84D" />} onClick={() => { close(); startFix(true); }}>{state === 'warn' ? 'Close the rest' : 'Plan a fix'}</Button> : undefined,
+      action: a && margin && canEdit ? (close: () => void) => <Button size="small" icon={<Lightbulb size={14} color="#D99A00" fill="#FFD84D" />} onClick={() => { close(); startFix(true); }}>Plan a fix</Button> : undefined,
     };
   };
 

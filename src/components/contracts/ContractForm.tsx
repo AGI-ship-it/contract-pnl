@@ -1,5 +1,5 @@
 import { Button, Popover, PopoverSurface, PopoverTrigger, ProgressBar, Tab, TabList, ToolbarButton, ToolbarDivider, Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Info, Check, ClipboardList, Pencil, Pin, Save, SaveAll, Trash2 } from 'lucide-react';
+import { Info, Check, NotebookPen, Pencil, Pin, Save, SaveAll, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { HEADING_FONT } from '../../design/type';
 import { avatarTone, clientInitials } from '../../lib/avatar';
@@ -17,7 +17,7 @@ import type { Contract, PnlData } from '../../types/pnl';
 import { ActivityTimeline } from '../ActivityTimeline';
 import { CommandBar } from '../CommandBar';
 import { Delivery } from '../delivery/Delivery';
-import { Notice, Modal } from '../pnl/parts';
+import { Notice, Modal, StageBar } from '../pnl/parts';
 import { Chip, PersonAvatar } from '../ui';
 import { AnswerBudget } from './AnswerBudget';
 import { BudgetStage } from './BudgetStage';
@@ -45,10 +45,18 @@ const useStyles = makeStyles({
   fact: { display: 'flex', flexDirection: 'column', gap: '1px', padding: '0 16px', borderLeft: `1px solid ${tokens.colorNeutralStroke2}`, ':first-child': { borderLeft: 'none' } },
   factValue: { fontWeight: tokens.fontWeightSemibold, fontSize: '13px', lineHeight: '18px' },
   factLabel: { color: tokens.colorNeutralForeground3, fontSize: '12px', lineHeight: '16px' },
+  // The info icon and Log activity sit together in one soft pill
+  toolGroup: { display: 'inline-flex', alignItems: 'center', gap: '2px', padding: '2px', borderRadius: '999px', backgroundColor: tokens.colorNeutralBackground3, border: `1px solid ${tokens.colorNeutralStroke3}` },
+  toolSep: { width: '1px', height: '16px', backgroundColor: tokens.colorNeutralStroke2, margin: '0 2px' },
+  logBtn: { fontWeight: tokens.fontWeightSemibold, paddingLeft: '4px', ':hover': { backgroundColor: tokens.colorNeutralBackground1 } },
+  logIcon: { width: '20px', height: '20px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand },
   tools: { marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '8px', paddingRight: '8px' },
   tabs: { display: 'flex', alignItems: 'center', padding: '0 12px', borderTop: `1px solid ${tokens.colorNeutralStroke2}`, '& .fui-Tab': { paddingTop: '8px', paddingBottom: '8px' } },
   hidden: { position: 'absolute', width: '1px', height: '1px', margin: 0, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
   main: { padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: '16px' },
+  // Create and Sub Jobs & Budget: the card keeps one height. Steps stay on top, the next step at the bottom, the content scrolls in between.
+  fixed: { height: 'calc(100vh - 260px)', minHeight: '460px', boxSizing: 'border-box' },
+  scrollBody: { flex: 1, minHeight: 0, overflowY: 'auto', scrollbarGutter: 'stable', margin: '0 -24px', padding: '2px 24px 4px', display: 'flex', flexDirection: 'column', gap: '16px' },
   // A light grey band at the top of the card: the steps sit close together on the left, at the same place on every contract, so progress is on the right. Hover for the checks.
   stepper: { display: 'flex', alignItems: 'center', gap: '12px', margin: '-16px -24px 0', padding: '18px 24px', borderRadius: '11px 11px 0 0', backgroundColor: tokens.colorNeutralBackground3, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
   stepCell: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: '12px' },
@@ -81,6 +89,7 @@ const useStyles = makeStyles({
   summary: { display: 'grid', gridTemplateColumns: 'auto auto', gap: '8px 24px', margin: 0, fontSize: '13px', lineHeight: '20px', '& dt': { color: tokens.colorNeutralForeground3 }, '& dd': { margin: 0, fontWeight: tokens.fontWeightSemibold, maxWidth: '260px' } },
   factBad: { color: tokens.colorStatusDangerForeground1 },
   factWarn: { color: tokens.colorStatusWarningForeground1 },
+  slot: { display: 'inline-flex', alignItems: 'center', gap: '8px', ':empty': { display: 'none' } },
   next: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', paddingTop: '16px', borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
 });
 
@@ -95,6 +104,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
   const [pickedView, setView] = useState<View | undefined>(target?.view);
   const [logOpen, setLogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
 
   const jobs = jobsOf(data, c.id);
   // A HOD works on their own sub-jobs. Everyone else on the parent contract or any sub-job.
@@ -120,7 +130,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
     const month = monthShort(monthAt(c, c.monthsPosted));
     switch (c.status) {
       case 'New': return commercial && primary('Next step', () => move((d) => toBudgetStage(d, c.id, role), 'Stage: Sub Jobs & Budget', 'Connect the budget, split it into sub-jobs, then send it.'), doneCount < checks.length);
-      case 'Draft': return commercial && <Button onClick={() => move((d) => backToCreate(d, c.id, role), 'Stage: Create')}>Back to step 1</Button>;
+      case 'Draft': return null; // the budget step puts its own Back and Continue buttons in the bar
       case 'Waiting': return commercial ? <Button onClick={() => move((d) => recallBudget(d, c.id, role), 'Approval request recalled')}>Recall</Button>
         : role === 'headFinance' ? <AnswerBudget contractId={c.id} /> : jobs.filter((j) => j.hod === role).map((j) => <AnswerBudget key={j.id} subJob={j} />);
       case 'Ready': return commercial && primary('Activate contract', () => move((d) => activate(d, c.id, role), 'Contract active', `Next: the finance team posts the ${month} actuals.`));
@@ -132,12 +142,12 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
   })();
   const myTurn = !!next && (next.role === role || (c.status === 'Waiting' && jobs.some((j) => j.hod === role && j.approval === 'Waiting')) || (role === 'headFinance' && c.status === 'Waiting' && financeTurn(data, c.id)));
 
-  const body = locked ? <Notice><span><b>Locked.</b> This step opens when “{STAGES[shown - 1].name}” is done.</span></Notice>
+  const body = locked ? <Notice tone="lock"><span><b>Locked.</b> This step opens when “{STAGES[shown - 1].name}” is done.</span></Notice>
     : shown === 0 ? <CreateStage contract={c} /> : shown === 1 ? <BudgetStage key={role} contract={c} />
     : <Delivery contract={c} views={views} view={view} onView={setView} tab={tab} onTab={setTab} />;
 
   const main = (
-    <section className={mergeClasses(s.card, s.main)} aria-label="Contract">
+    <section className={mergeClasses(s.card, s.main, shown < 2 && s.fixed)} aria-label="Contract">
       <h2 className={s.hidden}>{STAGES[shown].name}</h2>
       <nav className={s.stepper} aria-label="Stages">
         {STAGES.map((x, i) => {
@@ -168,7 +178,9 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
         })}
         {c.status !== 'Completed' && <span className={mergeClasses(s.stepNote, s.oneLine)} aria-hidden>{now === 2 ? `${c.monthsPosted} of ${c.months} months posted` : `${doneCount} of ${checks.length} checks done`}</span>}
       </nav>
-      {body}
+      <StageBar.Provider value={{ slot, backToCreate: () => move((d) => backToCreate(d, c.id, role), 'Stage: Create') }}>
+        {shown < 2 ? <div className={s.scrollBody}>{body}</div> : body}
+      </StageBar.Provider>
       <div className={s.next} aria-label="Next step">
         {shown !== now ? (
           <><span className={s.stepText}><b>You are looking at step {shown + 1}.</b><span className={s.hint}>The contract is at step {now + 1}: {STAGES[now].name}.</span></span><span style={{ flex: 1 }} /><Button appearance="primary" onClick={() => setLooking(null)}>Go to the current step</Button></>
@@ -177,6 +189,7 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
             <Chip tone="brand">Next</Chip>
             <span className={s.stepText}><b>{next.text}</b><span className={s.hint}>By {next.by}</span></span>
             <span style={{ flex: 1 }} />
+            <span ref={setSlot} className={s.slot} />
             {myTurn ? action : <>{action}<Button appearance="primary" onClick={() => { setRole(next.role); notify(`Signed in as ${ROLE_NAMES[next.role]}`, undefined, { intent: 'info' }); }}>Act as {ROLE_NAMES[next.role]}</Button></>}
           </>
         )}
@@ -216,8 +229,10 @@ export function ContractForm({ contract: c, target, onBack }: { contract: Contra
           <div className={s.tabs}>
             <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as 'main' | 'log')}><Tab value="main">Main</Tab><Tab value="log">Log ({log.length})</Tab></TabList>
             <span className={s.tools}>
-              {page === 'main' && <Facts contract={c} view={isHod(role) ? view : 'all'} />}
-              <Button size="small" icon={<ClipboardList size={14} />} onClick={() => setLogOpen(true)}>Log activity</Button>
+              <span className={s.toolGroup}>
+                {page === 'main' && <><Facts contract={c} view={isHod(role) ? view : 'all'} /><span className={s.toolSep} aria-hidden /></>}
+                <Button appearance="subtle" size="small" className={s.logBtn} icon={<span className={s.logIcon}><NotebookPen size={13} /></span>} onClick={() => setLogOpen(true)}>Log activity</Button>
+              </span>
             </span>
           </div>
         </section>

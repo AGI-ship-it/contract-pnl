@@ -6,12 +6,21 @@ import { useNotify } from '../../lib/toast';
 const useStyles = makeStyles({
   wrap: {
     position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '2px', height: '30px', padding: '0 8px', boxSizing: 'border-box', borderRadius: '6px',
-    border: `1px solid ${tokens.colorBrandStroke2Contrast}`, backgroundColor: tokens.colorBrandBackground2, color: tokens.colorNeutralForeground1,
-    ':hover': { border: `1px solid ${tokens.colorBrandStroke1}` }, ':focus-within': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-1px', backgroundColor: tokens.colorNeutralBackground1 },
+    // No border: the lightest design-system purple (Purple 50) marks a cell you can type in; hover deepens it to Purple 100
+    border: 'none', backgroundColor: tokens.colorBrandBackground2, color: tokens.colorNeutralForeground1,
+    ':hover': { backgroundColor: tokens.colorBrandBackground2Hover }, ':focus-within': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-1px', backgroundColor: tokens.colorNeutralBackground1 },
   },
-  plain: { border: '1px solid transparent', borderRadius: 0, width: '100%', height: '34px' },
+  // A cell in a sheet: white with grid lines, a green border and a corner square when picked, as in Excel
+  plain: {
+    border: 'none', borderRadius: 0, width: '100%', height: '34px', backgroundColor: 'transparent', color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold,
+    ':hover': { border: 'none', backgroundColor: 'transparent' }, ':hover:not(:focus-within)': { boxShadow: `inset 0 0 0 1px ${tokens.colorNeutralStroke1Hover}` },
+    ':focus-within': { outline: 'none', backgroundColor: tokens.colorNeutralBackground1, boxShadow: 'inset 0 0 0 2px var(--excel)', zIndex: 1 },
+    ':focus-within::after': { content: '""', position: 'absolute', right: '-3px', bottom: '-3px', width: '6px', height: '6px', backgroundColor: 'var(--excel)', border: `1px solid ${tokens.colorNeutralBackground1}` },
+  },
+  // Typed by hand: a small mark in the top corner
+  typed: { '::before': { content: '""', position: 'absolute', top: 0, right: 0, width: 0, height: 0, borderTop: `7px solid ${tokens.colorBrandForeground1}`, borderLeft: '7px solid transparent' } },
   changed: { fontWeight: tokens.fontWeightBold },
-  input: { width: '100%', minWidth: 0, padding: 0, border: 'none', outline: 'none', backgroundColor: 'transparent', color: 'inherit', font: 'inherit', fontVariantNumeric: 'tabular-nums', textAlign: 'right', cursor: 'ew-resize', ':focus': { cursor: 'text' } },
+  input: { width: '100%', minWidth: 0, padding: 0, border: 'none', outline: 'none', backgroundColor: 'transparent', color: 'inherit', font: 'inherit', fontVariantNumeric: 'tabular-nums', textAlign: 'left', cursor: 'ew-resize', ':focus': { cursor: 'text' } },
   unit: { fontSize: '11px', color: tokens.colorNeutralForeground3 },
   tip: { position: 'absolute', bottom: 'calc(100% + 6px)', right: 0, zIndex: 5, padding: '4px 8px', borderRadius: '6px', backgroundColor: tokens.colorNeutralBackgroundInverted, color: tokens.colorNeutralForegroundInverted, fontSize: '12px', whiteSpace: 'nowrap', pointerEvents: 'none' },
 });
@@ -83,7 +92,7 @@ export function NumberField({ value, onCommit, label, width = 92, plain, changed
   };
 
   return (
-    <span className={mergeClasses(s.wrap, plain && s.plain, changed && s.changed)} style={plain ? undefined : { width }}>
+    <span className={mergeClasses(s.wrap, plain && s.plain, changed && s.changed, plain && changed && s.typed)} style={plain ? undefined : { width }}>
       <input className={s.input} inputMode="decimal" aria-label={label} title="Click to type, or drag left or right" value={text ?? shown.toLocaleString('en-US')}
         onChange={(e) => setText(e.target.value)} onFocus={(e) => e.currentTarget.select()} onBlur={() => commit(text)} onKeyDown={onKeyDown}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; setDelta(null); setText(null); }} />

@@ -1,4 +1,5 @@
 import { Field, Input } from '@fluentui/react-components';
+import { Link2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { updateContract } from '../../lib/pnl/actions';
 import { openBook } from '../../lib/pnl/calc';
@@ -41,17 +42,14 @@ export function CreateStage({ contract: c }: { contract: Contract }) {
       save({ [key]: v });
     }} />
   );
-  const section = (title: string, note: string, body: ReactNode) => (
+  const section = (title: string, note: ReactNode, body: ReactNode) => (
     <section className={s.box} aria-label={title}><div className={s.row}><h3 className={s.title}>{title}</h3><span className={s.muted}>{note}</span></div>{body}</section>
   );
   return (
     <>
-      {role !== 'commercial' && <Notice>Only the commercial team edits the setup.</Notice>}
-      {section('General', '', (
+      {role !== 'commercial' && <Notice tone="lock">Only the commercial team edits the setup.</Notice>}
+      {section('General', c.wonBid ? <span className={s.linked}><Link2 size={14} aria-hidden />Linked to won bid <b className={s.bid}>{c.wonBid}</b> in D365</span> : '', (
         <>
-          {c.wonBid
-            ? <Notice><span>Linked to won bid <b>{c.wonBid}</b> in D365. Name, client, value and duration come from the bid.</span></Notice>
-            : null}
           <div className={s.fields}>
             {c.wonBid && <TextField label="Won bid (D365)" value={c.wonBid} disabled />}
             <TextField label="Contract ID" value={c.id} disabled />
@@ -74,7 +72,6 @@ export function CreateStage({ contract: c }: { contract: Contract }) {
           {number('Approved working capital', 'approvedWorkingCapital', can)}
         </div>
       ))}
-      {c.status === 'New' && <Notice><span>Sub-jobs, revenue split, cost budget and manpower plan come in the next stage: <b>Sub Jobs &amp; Budget</b>. Fill in the details above, then press Next step.</span></Notice>}
     </>
   );
 }

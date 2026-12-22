@@ -1,3 +1,4 @@
+import { mergeClasses } from '@fluentui/react-components';
 import type { Pnl } from '../../lib/pnl/calc';
 import { COST_LINES } from '../../lib/pnl/reference';
 import type { Contract, CostLineKey } from '../../types/pnl';
@@ -23,8 +24,7 @@ export function MonthsGrid({ contract, p, canEdit, changed, onEdit }: {
     { name: 'Against budget, accumulated', values: p.accMargin.map((v, m) => v - p.accMarginBudget[m]), running: true, signed: true },
   ];
   return (
-    <section className={t.box} aria-label="Every month">
-      <h3 className={t.title}>Every month</h3>
+    <section className={mergeClasses(t.box, t.roomy)} aria-label="Every month">
       <MonthTable contract={contract} label="Every month" posted={p.posted} rows={rows} />
       <p className={t.muted}>Gray = actuals posted from D365. Purple = forecast you can edit. Bold = typed by a user.</p>
     </section>

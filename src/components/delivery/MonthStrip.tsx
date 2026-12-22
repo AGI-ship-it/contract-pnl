@@ -1,3 +1,4 @@
+import { Kind } from '../pnl/parts';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 
 const useStyles = makeStyles({
@@ -8,6 +9,8 @@ const useStyles = makeStyles({
     ':hover': { boxShadow: tokens.shadow4 }, ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}` },
   },
   posted: { borderTopStyle: 'solid', borderRightStyle: 'solid', borderBottomStyle: 'solid', borderLeftStyle: 'solid', backgroundColor: tokens.colorNeutralBackground3 },
+  // A month still at budget: a yellow dashed border
+  budget: { border: '1px dashed var(--budget-line)' },
   chipOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2, ':hover': { backgroundColor: tokens.colorBrandBackground2 } },
   when: { fontSize: '12px', lineHeight: '16px', fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
   kind: { fontSize: '10px', lineHeight: '13px', color: tokens.colorNeutralForeground3, whiteSpace: 'nowrap' },
@@ -36,9 +39,9 @@ export function MonthStrip({ cards, posted, value, onChange }: { cards: MonthCar
   return (
     <div className={s.strip} role="tablist" aria-label="Months">
       {cards.map((c, m) => (
-        <button key={c.name} type="button" role="tab" aria-selected={m === value} title={`${c.kind}: ${c.about}`} aria-label={`${c.name}, ${c.kind}, ${c.about}`} className={mergeClasses(s.chip, m < posted && s.posted, m === value && s.chipOn)} onClick={() => onChange(m)}>
+        <button key={c.name} type="button" role="tab" aria-selected={m === value} title={`${c.kind}: ${c.about}`} aria-label={`${c.name}, ${c.kind}, ${c.about}`} className={mergeClasses(s.chip, m < posted && s.posted, c.kind === 'Budget' && s.budget, m === value && s.chipOn)} onClick={() => onChange(m)}>
           <span className={s.when}>{c.name}</span>
-          <span className={s.kind}>{c.kind}</span>
+          <span className={s.kind}><Kind kind={c.kind} /></span>
           <span className={mergeClasses(s.badge, c.tone === 'plan' && s.plan, c.tone === 'bad' && s.bad)}>{c.arrow && <span className={s.arrow}>{c.arrow}</span>}{c.badge}</span>
         </button>
       ))}

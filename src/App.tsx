@@ -162,7 +162,7 @@ export default function App() {
 
   return (
     <FluentProvider theme={isDark ? darkTheme : lightTheme} customStyleHooks_unstable={secondaryButtonHooks(isDark)}>
-      <div className={s.app} style={{ ...chartVars(isDark), '--page-bg': isDark ? tokens.colorNeutralBackground2 : ds.white, '--panel-bg': isDark ? tokens.colorNeutralBackground3 : ds.neutral50, '--delta-up': isDark ? '#1B3D25' : '#DFF3E3', '--delta-down': isDark ? '#4F2022' : '#FDE2E2', '--step-done': isDark ? '#7FCB9A' : '#2F7A4B', backgroundColor: 'var(--page-bg)' } as CSSProperties}>
+      <div className={s.app} style={{ ...chartVars(isDark), '--page-bg': isDark ? tokens.colorNeutralBackground2 : ds.white, '--panel-bg': isDark ? tokens.colorNeutralBackground3 : ds.neutral50, '--delta-up': isDark ? '#1B3D25' : '#DFF3E3', '--delta-down': isDark ? '#4F2022' : '#FDE2E2', '--step-done': isDark ? '#7FCB9A' : '#2F7A4B', '--excel': isDark ? '#4CC38A' : '#107C41', '--actual-bg': isDark ? '#2F2F2F' : '#FAFAFA', '--budget-line': isDark ? '#7A6A28' : '#E9D27A', backgroundColor: 'var(--page-bg)' } as CSSProperties}>
         <DarkMode.Provider value={isDark}><PnlProvider><Shell isDark={isDark} onToggleTheme={() => setIsDark((v) => !v)} /></PnlProvider></DarkMode.Provider>
       </div>
     </FluentProvider>

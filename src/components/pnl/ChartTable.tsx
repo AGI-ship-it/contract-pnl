@@ -16,7 +16,7 @@ const useStyles = makeStyles({
     '& td:last-child': { paddingRight: '10px' },
     '& tbody tr:last-child td': { borderBottom: 'none' },
     '& tbody tr:hover td': { backgroundColor: tokens.colorNeutralBackground2 },
-    '& .n': { textAlign: 'right' },
+    '& .n': { textAlign: 'left' },
     '& tfoot td': { borderTop: `1px solid ${tokens.colorNeutralStroke1}`, borderBottom: 'none', fontWeight: tokens.fontWeightBold },
   },
   // Five or more columns in a small card

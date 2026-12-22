@@ -1,4 +1,4 @@
-import { Button, Input } from '@fluentui/react-components';
+import { Button, Input, mergeClasses } from '@fluentui/react-components';
 import { Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { isHod } from '../../lib/pnl/access';
@@ -11,7 +11,7 @@ import { usePnl } from '../../state/pnlStore';
 import { InfoTip } from '../pnl/InfoTip';
 import { KeyFigures } from '../pnl/KeyFigures';
 import { NumberField } from '../pnl/NumberField';
-import { Diff, Notice, cx, useParts } from '../pnl/parts';
+import { Diff, Kind, Notice, cx, useParts } from '../pnl/parts';
 import { Chip, Toggle } from '../ui';
 import { CashChart } from './CashChart';
 import type { TabProps } from './Delivery';
@@ -62,7 +62,7 @@ export function BillingTab({ contract: c, view, picker }: TabProps) {
 
   const yearView = (
     <>
-      <section className={s.box} aria-label="Cash by month">
+      <section className={mergeClasses(s.box, s.roomy)} aria-label="Cash by month">
         <h3 className={s.title}>Cash by month</h3>
         <MonthTable contract={c} label="Cash by month" posted={posted} rows={[
           { name: 'Money this month' },
@@ -104,7 +104,7 @@ export function BillingTab({ contract: c, view, picker }: TabProps) {
       <MonthStrip posted={posted} value={month} onChange={setPicked} cards={p.balance.map((v, m) => {
         const short = p.capitalRequired[m] > 0.5;
         return {
-          name: at(m), kind: m < posted ? 'Actual' : 'Forecast', badge: formatNumber(v), tone: short ? 'bad' : m < posted || changed(m) ? 'good' : 'plan',
+          name: at(m), kind: m < posted ? 'Actual' : changed(m) ? 'Forecast' : 'Budget', badge: formatNumber(v), tone: short ? 'bad' : m < posted || changed(m) ? 'good' : 'plan',
           about: short ? `working capital required ${formatK(p.capitalRequired[m])}` : `cash at month end ${formatK(v)}`,
         };
       })} />
@@ -112,7 +112,7 @@ export function BillingTab({ contract: c, view, picker }: TabProps) {
         <section className={s.box} aria-label={`Cash in ${monthLong(monthAt(c, month))}`}>
           <span className={s.row}><h3 className={s.title}>{monthLong(monthAt(c, month))}</h3><Chip tone={isActual ? 'neutral' : 'info'}>{isActual ? 'Actuals posted' : 'Not posted yet'}</Chip></span>
           <table className={s.table}>
-            <thead><tr><th>{THOUSAND}</th><th className="n">Budget</th><th className="n">{isActual ? 'Actual' : 'Forecast'}</th><th className="n">Difference</th></tr></thead>
+            <thead><tr><th>{THOUSAND}</th><th className="n"><Kind kind="Budget" /></th><th className="n"><Kind kind={isActual ? 'Actual' : 'Forecast'} /></th><th className="n">Difference</th></tr></thead>
             <tbody>
               {line(isActual ? 'Collected' : 'Expected collection', p.invoicePlan[month], p.collected[month], { up: true, edit: true })}
               {line(isActual ? 'Actual expenses incurred' : 'Expected expenses', p.totalBudget[month], p.totalCost[month])}
